@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Phân khúc khách hàng thẻ tín dụng</title>
+<style>
+:root{--bg:#f5f6f8;--card:#fff;--tx:#151a22;--mut:#5f6978;--bd:#e1e5eb;--ac:#2f5bea;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f131a;--card:#171d27;--tx:#e8ebf1;--mut:#9aa4b5;--bd:#293241;--ac:#86a2ff;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f131a;--card:#171d27;--tx:#e8ebf1;--mut:#9aa4b5;--bd:#293241;--ac:#86a2ff;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.w{max-width:1080px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:22px;margin:0 0 2px}h2{font-size:15px;margin:0 0 12px}
+.sub{color:var(--mut);margin:0 0 18px;font-size:13px}
+.g{display:grid;gap:16px;grid-template-columns:1fr}
+@media(min-width:860px){.g{grid-template-columns:360px 1fr}}
+.c{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:16px}
+.f{margin-bottom:12px}.f label{display:flex;justify-content:space-between;font-size:13px;color:var(--mut);margin-bottom:4px}
+.f input[type=number]{width:104px;font:inherit;padding:3px 6px;border:1px solid var(--bd);border-radius:7px;background:var(--bg);color:var(--tx);text-align:right}
+.f input[type=range]{width:100%;accent-color:var(--ac)}
+.pr{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}
+button{font:inherit;font-size:12.5px;padding:5px 10px;border:1px solid var(--bd);border-radius:999px;background:var(--bg);color:var(--tx);cursor:pointer}
+button:hover{border-color:var(--ac)}
+.res{display:grid;gap:12px;grid-template-columns:1fr}
+@media(min-width:620px){.res{grid-template-columns:1fr 1fr}}
+.b{border-radius:12px;padding:12px 14px;border:1px solid var(--bd);border-left-width:5px}
+.b small{color:var(--mut);display:block;font-size:12px}.b strong{font-size:16px;display:block;margin:2px 0}
+.b p{margin:4px 0 0;font-size:13px;color:var(--mut)}
+.pb{display:flex;align-items:center;gap:8px;font-size:12px;margin:3px 0}.pb span:first-child{width:108px;color:var(--mut)}
+.pb i{flex:1;height:7px;border-radius:4px;background:var(--bd);overflow:hidden}.pb i b{display:block;height:100%}
+.pb span:last-child{width:40px;text-align:right}
+.tag{display:inline-block;font-size:12px;padding:2px 9px;border-radius:999px;margin:10px 0 0;border:1px solid var(--bd)}
+.ch{overflow-x:auto}svg{width:100%;height:auto;display:block;min-width:360px}
+.sg{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));margin-top:6px}
+.sc{border:1px solid var(--bd);border-top-width:4px;border-radius:10px;padding:10px 12px;font-size:12.5px;color:var(--mut)}
+.sc.on{outline:2px solid var(--ac)}.sc strong{display:block;color:var(--tx);font-size:14px}
+.t{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:13px}td,th{padding:6px 8px;border-bottom:1px solid var(--bd);text-align:right}th:first-child,td:first-child{text-align:left}
+.n{font-size:12.5px;color:var(--mut);margin-top:10px}
+</style></head><body><div class="w">
+<h1>Phân khúc khách hàng thẻ tín dụng</h1>
+<p class="sub">Mô hình K-Means và GMM (K=5) huấn luyện trên tập train (80%), phân khúc <span id="nn"></span> khách hàng · tiền xử lý: winsorize 1–99%, log1p, chuẩn hóa, PCA 6 thành phần. Mọi tính toán chạy ngay trên trình duyệt.</p>
+<div class="g">
+<div class="c"><h2>Thông tin khách hàng</h2>
+<div class="pr" id="pr"></div><div id="inp"></div></div>
+<div style="display:grid;gap:16px">
+<div class="c"><h2>Kết quả phân khúc</h2><div class="res" id="res"></div><div id="ag"></div></div>
+<div class="c ch"><h2>Vị trí trên mặt phẳng PC1–PC2</h2><div id="sv"></div>
+<div class="n">Chấm mờ là mẫu 240 khách hàng, màu theo cụm K-Means; vòng tròn lớn là khách hàng đang nhập.</div></div>
+</div></div>
+<div class="c" style="margin-top:16px"><h2>Năm phân khúc (K-Means)</h2><div class="sg" id="sg"></div></div>
+<div class="c t" style="margin-top:16px"><h2>Chất lượng mô hình (đo trên tập test)</h2><table id="mt"></table>
+<div class="n">Silhouette khoảng 0,29 cho thấy các cụm nằm trên một phổ hành vi liên tục, không tách biệt hoàn toàn; khách hàng gần ranh giới có thể được hai mô hình xếp khác nhau.</div></div>
+</div>
+<script>
+const M={"feats":[{"name":"BALANCE","lo":0.020518980000000003,"hi":9347.038340799998,"log":true},{"name":"PURCHASES","lo":0.0,"hi":8826.528899999998,"log":true},{"name":"CASH_ADVANCE","lo":0.0,"hi":9759.87083963999,"log":true},{"name":"CREDIT_LIMIT","lo":500.0,"hi":17000.0,"log":true},{"name":"PAYMENTS","lo":0.0,"hi":13308.784260999915,"log":true},{"name":"PURCHASES_FREQUENCY","lo":0.0,"hi":1.0,"log":false},{"name":"CASH_ADVANCE_FREQUENCY","lo":0.0,"hi":0.833333,"log":false},{"name":"PRC_FULL_PAYMENT","lo":0.0,"hi":1.0,"log":false}],"mu":[6.151885,4.884526,3.316553,8.102081,6.612831,0.489536,0.133764,0.154434],"sd":[2.016708,2.90958,3.562148,0.814561,1.600243,0.40113,0.195589,0.292555],"pca":{"components":[[0.356431,-0.392324,0.506766,0.062503,0.085876,-0.385443,0.455799,-0.307616],[0.394545,0.39523,0.0838,0.469527,0.544347,0.37025,0.141745,0.084609],[-0.325201,-0.274062,0.129727,0.151535,0.264219,-0.214896,0.160752,0.798442],[-0.056231,-0.148246,-0.205841,0.821945,-0.212434,-0.316763,-0.297505,-0.151398],[0.23572,-0.220756,-0.268321,-0.255729,0.623302,-0.336483,-0.499545,-0.083886],[0.710385,-0.139038,0.047481,-0.056173,-0.428209,0.07727,-0.263706,0.460149]],"mean":[-0.0,0.0,-0.0,0.0,0.0,-0.0,0.0,-0.0],"ev":[0.3791,0.2448,0.1187,0.091,0.0762,0.0404]},"km":{"centers":[[-1.15491,-1.77046,-0.27898,0.36493,-0.49664,-0.43262],[-0.86432,0.45577,-0.80473,0.0809,0.42085,-0.01199],[1.20183,1.51659,-0.27757,-0.44381,-0.69627,-0.16004],[2.15777,-0.69318,0.38569,0.06326,0.30581,0.1396],[-2.21354,0.4344,1.57165,-0.1658,-0.14896,0.3928]],"sizes":[1314,2649,1432,2271,1284]},"gmm":{"weights":[0.244425,0.170905,0.327875,0.132128,0.124667],"means":[[2.20413,-0.55149,0.38029,0.09046,0.32106,0.12322],[-0.81766,-1.70589,-0.09734,0.15709,-0.4376,-0.26944],[-0.87006,0.4157,-0.74415,0.07656,0.34704,-0.04172],[1.2874,1.66701,-0.24156,-0.42472,-0.74177,-0.1937],[-2.27672,0.55978,1.60098,-0.14392,-0.15613,0.44281]],"var":[0.439199,1.118611,0.452186,0.455455,0.416758],"sizes":[2202,1414,2997,1217,1120]},"gmap":[3,0,1,2,4],"presets":[{"BALANCE":24.48,"PURCHASES":90.0,"CASH_ADVANCE":0.0,"CREDIT_LIMIT":2500.0,"PAYMENTS":128.87,"PURCHASES_FREQUENCY":0.5,"CASH_ADVANCE_FREQUENCY":0.0,"PRC_FULL_PAYMENT":0.0},{"BALANCE":954.26,"PURCHASES":611.08,"CASH_ADVANCE":0.0,"CREDIT_LIMIT":3500.0,"PAYMENTS":795.0,"PURCHASES_FREQUENCY":0.83,"CASH_ADVANCE_FREQUENCY":0.0,"PRC_FULL_PAYMENT":0.0},{"BALANCE":2936.44,"PURCHASES":2177.32,"CASH_ADVANCE":1935.42,"CREDIT_LIMIT":5000.0,"PAYMENTS":1513.16,"PURCHASES_FREQUENCY":0.67,"CASH_ADVANCE_FREQUENCY":0.42,"PRC_FULL_PAYMENT":0.0},{"BALANCE":1307.18,"PURCHASES":0.0,"CASH_ADVANCE":435.24,"CREDIT_LIMIT":3000.0,"PAYMENTS":857.06,"PURCHASES_FREQUENCY":0.0,"CASH_ADVANCE_FREQUENCY":0.25,"PRC_FULL_PAYMENT":0.0},{"BALANCE":87.93,"PURCHASES":617.5,"CASH_ADVANCE":0.0,"CREDIT_LIMIT":4000.0,"PAYMENTS":740.05,"PURCHASES_FREQUENCY":0.83,"CASH_ADVANCE_FREQUENCY":0.0,"PRC_FULL_PAYMENT":0.82}],"pts":[[-1.12,-2.54,0,1],[-2.19,2.36,4,4],[2.68,0.73,3,0],[-0.59,-0.52,1,2],[-2.1,-1.57,0,1],[-1.28,-0.19,1,2],[-0.47,-0.64,1,2],[2.33,-0.05,3,0],[-1.19,-0.05,1,2],[1.08,0.29,2,3],[4.16,0.68,3,0],[-1.49,-0.09,1,2],[-0.71,0.73,1,2],[-0.53,-0.34,1,2],[-0.64,0.65,1,2],[2.94,2.83,2,3],[2.59,-0.6,3,0],[-2.28,-0.15,0,1],[-1.94,-1.95,0,1],[-1.49,-0.06,1,2],[-1.13,0.53,1,2],[-1.23,-0.04,1,2],[2.54,2.0,2,3],[2.97,0.32,3,0],[-1.91,-0.46,4,2],[0.9,1.57,2,3],[2.01,0.16,3,0],[-0.47,0.89,1,2],[2.2,3.95,2,3],[1.31,1.8,2,3],[-0.54,-0.74,1,2],[-0.03,-0.52,1,2],[-0.73,0.13,1,1],[3.06,-0.69,3,0],[-1.22,-3.65,0,1],[2.83,-0.98,3,0],[0.91,2.35,2,3],[-1.17,0.87,1,2],[-0.76,0.4,1,2],[-0.64,1.42,1,2],[1.35,0.56,3,0],[2.19,0.14,3,0],[0.1,1.49,2,3],[-0.92,-0.03,1,2],[-2.17,1.12,1,2],[-1.91,-1.33,4,1],[-0.94,3.05,1,2],[1.28,-0.62,3,0],[2.91,-2.36,3,1],[-0.72,-2.69,0,1],[-0.85,-0.52,1,2],[1.6,-1.57,3,0],[-1.69,-1.18,0,1],[-1.1,-2.36,0,1],[-1.19,1.13,1,2],[2.02,-0.88,3,0],[1.1,-0.19,3,0],[0.93,0.07,3,0],[2.06,0.19,3,0],[0.8,1.7,2,3],[-0.19,1.82,2,2],[1.84,1.93,2,3],[-1.04,-0.89,1,2],[1.36,-1.25,3,0],[2.24,2.94,2,3],[2.22,-0.55,3,0],[-1.61,-3.8,0,1],[-2.89,-0.72,4,4],[-2.88,-1.06,4,4],[2.2,-0.47,3,0],[-2.6,1.21,4,4],[-0.32,0.54,1,2],[-1.26,-3.69,0,1],[0.12,1.35,2,2],[-2.39,-0.66,4,4],[2.36,-1.25,3,0],[-0.96,-1.63,0,1],[-1.02,2.35,1,2],[2.46,0.28,3,0],[-0.92,1.69,1,2],[-1.23,-0.41,1,2],[2.78,0.23,3,0],[0.6,2.51,2,3],[-1.01,0.3,1,2],[1.19,2.36,2,3],[-0.52,-1.21,1,2],[-1.3,-1.48,0,1],[1.39,-2.76,3,1],[1.41,-0.67,3,0],[-1.32,1.83,1,2],[-1.86,-0.56,1,2],[1.59,-1.41,3,0],[-2.09,-1.26,4,1],[-1.73,0.02,4,4],[0.52,-1.09,3,1],[-1.53,0.77,1,2],[3.3,1.63,2,3],[2.11,-0.25,3,0],[2.14,-0.47,3,0],[-0.92,0.94,1,2],[-1.78,1.63,1,2],[-2.14,-0.23,0,2],[1.88,-0.05,3,0],[-1.32,0.51,1,2],[2.15,-2.02,3,0],[-2.1,-0.72,4,4],[-2.18,-0.62,0,1],[-2.42,2.45,4,4],[-1.09,1.32,1,2],[3.57,0.52,3,0],[1.93,-1.01,3,0],[-0.87,1.57,1,2],[-0.64,-0.62,1,2],[-1.76,-0.46,4,2],[0.57,1.56,2,3],[1.77,2.16,2,3],[-0.98,0.13,4,4],[2.23,-1.3,3,0],[-2.51,1.92,4,4],[0.8,-3.67,0,1],[-1.37,1.91,4,4],[3.12,1.05,3,0],[-1.2,0.71,1,2],[2.57,0.11,2,0],[-2.81,0.34,4,4],[-0.94,-0.71,1,2],[-2.48,-0.38,4,4],[2.04,1.62,2,3],[0.97,-2.08,3,0],[2.89,-1.1,3,0],[-0.3,0.46,1,2],[1.74,-1.18,3,0],[-1.32,-0.23,1,2],[-1.08,0.51,1,2],[-0.98,-2.64,0,1],[-2.57,-1.79,4,1],[-0.11,-0.24,1,2],[0.42,1.21,2,3],[1.03,-0.3,3,0],[-1.13,-1.87,0,1],[0.86,0.59,2,2],[-1.74,-0.61,4,4],[-0.94,-2.42,0,1],[-2.83,-0.5,4,4],[-0.84,1.6,1,2],[1.27,1.34,2,3],[-2.2,2.5,4,4],[-0.13,0.26,1,2],[0.5,0.24,1,2],[-0.96,0.4,1,2],[0.5,2.63,2,3],[3.02,0.08,3,0],[2.32,-1.06,3,0],[1.48,0.66,2,0],[4.22,0.52,3,0],[-1.04,-2.43,0,1],[-2.1,-0.71,0,1],[1.65,-1.34,3,0],[2.26,-1.41,3,0],[2.36,2.02,2,3],[-1.17,1.4,1,2],[-2.45,-0.3,4,4],[-2.25,-2.12,0,1],[-1.03,-1.2,0,2],[1.15,2.55,2,3],[-1.98,-1.44,0,1],[0.34,0.82,2,2],[-1.28,0.49,4,1],[2.12,1.55,2,3],[-2.19,-0.87,4,4],[-0.99,2.47,1,2],[-0.12,0.39,1,2],[1.1,-0.11,3,0],[-1.35,1.29,1,2],[-1.66,1.23,1,2],[2.08,-0.08,3,0],[-1.03,-2.49,0,1],[-0.72,-1.79,0,1],[-2.5,0.72,4,4],[2.13,-0.77,3,0],[0.96,2.62,2,3],[-1.47,0.3,4,4],[-2.29,2.24,4,4],[0.16,0.98,2,2],[-2.71,-0.34,4,4],[-1.06,-1.06,1,2],[1.25,0.08,2,3],[1.02,-0.39,3,0],[-1.02,2.41,1,2],[1.08,2.1,2,3],[3.16,-0.32,3,0],[0.09,-0.4,1,2],[-0.65,-0.57,1,2],[2.03,-0.36,3,0],[1.35,-2.37,3,0],[0.18,0.92,2,2],[1.36,2.97,2,3],[2.96,0.53,3,0],[-0.69,-1.66,0,1],[1.68,-1.87,3,0],[-0.53,-1.07,1,2],[-2.6,1.29,4,4],[-1.13,-3.99,0,1],[3.35,-0.5,3,0],[-0.68,2.93,4,4],[-2.15,0.84,4,4],[3.86,0.71,3,0],[2.14,-0.07,3,0],[1.27,-2.99,0,1],[0.03,-0.1,1,2],[3.19,0.31,3,0],[-1.0,1.5,1,2],[1.91,-1.32,3,0],[-0.79,3.33,4,4],[0.68,-0.3,3,0],[1.65,0.4,3,0],[-0.12,-4.9,0,1],[-2.45,1.18,4,4],[-2.29,-0.58,0,1],[1.94,0.9,2,3],[0.0,-0.6,0,2],[0.46,0.23,2,2],[-0.24,-1.59,0,1],[-1.22,-0.33,0,2],[-1.18,1.42,1,2],[-2.63,1.37,4,4],[-2.1,-1.08,0,1],[1.77,1.23,2,3],[-1.56,-0.59,0,2],[-0.7,1.3,1,2],[2.56,-0.67,3,0],[4.34,1.19,3,0],[-1.3,0.94,1,2],[-0.21,0.29,1,2],[2.21,-0.6,3,0],[1.55,-1.7,3,0],[-1.82,-0.49,4,4],[3.41,0.29,3,0],[-1.28,-1.68,0,1],[-0.46,-0.47,1,2]],"mx":[9339,8977,9588,17000,13609,1,1,1],"medians":[[22.71,167.53,0.0,2000.0,184.92,0.33,0.0,0.0],[980.03,873.0,0.0,3000.0,1013.6,0.75,0.0,0.0],[2732.77,807.18,1929.91,6000.0,1831.72,0.7,0.33,0.0],[1481.43,0.0,1182.6,3000.0,757.54,0.0,0.25,0.0],[81.13,888.9,0.0,4000.0,1057.81,0.92,0.0,0.83]],"metrics":{"kmeans":{"sil":0.2954759275422866,"db":1.208739611206028,"ch":679.6618474413547,"ari":0.9717932282918108},"gmm":{"sil":0.28907460700513865,"db":1.2569203412678118,"ch":642.0830296142497,"ari":0.9623193118650979},"agree_ari":0.8119564238661597,"n":8950}};
+const N=["Ít hoạt động","Chi tiêu đều đặn","Hạn mức cao, mua sắm và rút tiền","Chuyên rút tiền mặt","Chi tiêu chủ động, trả đủ nợ"];
+const S=["Ít hoạt động","Đều đặn","Hạn mức cao","Rút tiền mặt","Trả đủ nợ"];
+const D=["Số dư thấp, mua sắm ít và hầu như không ứng tiền mặt.","Mua sắm thường xuyên, dư nợ vừa phải, ít dùng tiền mặt.","Hạn mức và số dư lớn; vừa mua sắm vừa ứng tiền mặt nhiều.","Gần như không mua sắm; chủ yếu ứng tiền mặt và giữ dư nợ.","Mua sắm nhiều nhưng thanh toán đủ gần như mọi kỳ."];
+const C=["#8a94a6","#2f7cf6","#e8890c","#e5484d","#2bb673"];
+const L=["Số dư (BALANCE)","Tổng chi tiêu (PURCHASES)","Ứng tiền mặt (CASH_ADVANCE)","Hạn mức tín dụng (CREDIT_LIMIT)","Tổng thanh toán (PAYMENTS)","Tần suất mua sắm (0–1)","Tần suất ứng tiền mặt (0–1)","Tỷ lệ trả đủ (0–1)"];
+const F=new Intl.NumberFormat("vi-VN",{maximumFractionDigits:2});
+let x=Object.values(M.presets[1]);
+const $=id=>document.getElementById(id);
+$("nn").textContent=F.format(M.metrics.n);
+function proj(v){const z=M.feats.map((f,i)=>{let a=Math.min(Math.max(v[i],f.lo),f.hi);if(f.log)a=Math.log1p(a);return(a-M.mu[i])/M.sd[i]});
+return M.pca.components.map(c=>c.reduce((s,w,i)=>s+w*(z[i]-M.pca.mean[i]),0))}
+function km(p){let b=0,bd=1e99;M.km.centers.forEach((c,k)=>{const d=c.reduce((s,a,i)=>s+(a-p[i])**2,0);if(d<bd){bd=d;b=k}});return b}
+function gm(p){const G=M.gmm,d=p.length;const l=G.weights.map((w,k)=>Math.log(w)-.5*d*Math.log(2*Math.PI*G.var[k])-G.means[k].reduce((s,a,i)=>s+(a-p[i])**2,0)/(2*G.var[k]));
+const m=Math.max(...l),e=l.map(a=>Math.exp(a-m)),s=e.reduce((a,b)=>a+b);return e.map(a=>a/s)}
+function build(){const fr=[5,6,7];$("inp").innerHTML=M.feats.map((f,i)=>{const isf=fr.includes(i),mx=isf?1:M.mx[i],st=isf?.01:Math.max(1,Math.round(mx/300));
+return `<div class="f"><label>${L[i]}<input type="number" id="n${i}" min="0" step="${st}" value="${x[i]}"></label><input type="range" id="r${i}" min="0" max="${mx}" step="${st}" value="${x[i]}"></div>`}).join("");
+M.feats.forEach((f,i)=>{const n=$("n"+i),r=$("r"+i);n.oninput=()=>{x[i]=parseFloat(n.value)||0;r.value=x[i];run()};r.oninput=()=>{x[i]=parseFloat(r.value);n.value=x[i];run()}});
+$("pr").innerHTML="<span class='sub' style='margin:5px 4px 0 0'>Mẫu:</span>"+S.map((s,k)=>`<button data-k="${k}">${s}</button>`).join("");
+$("pr").querySelectorAll("button").forEach(b=>b.onclick=()=>{x=Object.values(M.presets[+b.dataset.k]);build();run()})}
+function run(){const p=proj(x),k=km(p),g=gm(p),gi=g.indexOf(Math.max(...g)),gk=M.gmap[gi],gc=Math.max(...g);
+$("res").innerHTML=`<div class="b" style="border-left-color:${C[k]}"><small>K-Means</small><strong>${N[k]}</strong><p>${D[k]}</p></div>
+<div class="b" style="border-left-color:${C[gk]}"><small>GMM · độ chắc chắn ${F.format(gc*100)}%</small><strong>${N[gk]}</strong>
+${g.map((v,j)=>`<div class="pb"><span>${S[M.gmap[j]]}</span><i><b style="width:${v*100}%;background:${C[M.gmap[j]]}"></b></i><span>${F.format(v*100)}%</span></div>`).join("")}</div>`;
+$("ag").innerHTML=gk===k?`<span class="tag">Hai mô hình đồng thuận</span>`:`<span class="tag">Hai mô hình khác nhau: khách hàng nằm gần ranh giới giữa hai phân khúc</span>`;
+chart(p,k);cards(k)}
+function chart(p,k){const W=520,H=330,m=28,pts=M.pts,xs=pts.map(a=>a[0]).concat(p[0]),ys=pts.map(a=>a[1]).concat(p[1]);
+const x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);
+const X=v=>m+(v-x0)/(x1-x0)*(W-2*m),Y=v=>H-m-(v-y0)/(y1-y0)*(H-2*m);
+$("sv").innerHTML=`<svg viewBox="0 0 ${W} ${H}"><line x1="${m}" y1="${H-m}" x2="${W-m}" y2="${H-m}" stroke="currentColor" opacity=".25"/><line x1="${m}" y1="${m}" x2="${m}" y2="${H-m}" stroke="currentColor" opacity=".25"/>
+<text x="${W/2}" y="${H-6}" font-size="11" text-anchor="middle" fill="currentColor" opacity=".6">PC1 (${F.format(M.pca.ev[0]*100)}% phương sai)</text><text x="10" y="${H/2}" font-size="11" fill="currentColor" opacity=".6" transform="rotate(-90 10 ${H/2})" text-anchor="middle">PC2 (${F.format(M.pca.ev[1]*100)}%)</text>
+${pts.map(a=>`<circle cx="${X(a[0])}" cy="${Y(a[1])}" r="3" fill="${C[a[2]]}" opacity=".5"/>`).join("")}
+<circle cx="${X(p[0])}" cy="${Y(p[1])}" r="9" fill="${C[k]}" stroke="#fff" stroke-width="2.5"/><circle cx="${X(p[0])}" cy="${Y(p[1])}" r="13" fill="none" stroke="${C[k]}" stroke-width="1.5"/></svg>`}
+function cards(k){$("sg").innerHTML=N.map((n,i)=>{const d=M.medians[i];return `<div class="sc${i===k?" on":""}" style="border-top-color:${C[i]}"><strong>${n}</strong>${F.format(M.km.sizes[i]/M.metrics.n*100)}% khách hàng<br>${D[i]}<br>Trung vị: chi tiêu ${F.format(d[1])} · ứng tiền ${F.format(d[2])} · hạn mức ${F.format(d[3])} · trả đủ ${F.format(d[7]*100)}%</div>`}).join("")}
+const q=M.metrics;$("mt").innerHTML="<tr><th>Mô hình</th><th>Silhouette</th><th>Davies–Bouldin</th><th>Calinski–Harabasz</th><th>Độ ổn định (ARI)</th></tr>"+
+[["K-Means",q.kmeans],["GMM (spherical)",q.gmm]].map(([n,m])=>`<tr><td>${n}</td><td>${m.sil.toFixed(3)}</td><td>${m.db.toFixed(3)}</td><td>${F.format(m.ch)}</td><td>${m.ari.toFixed(3)}</td></tr>`).join("")+
+`<tr><td>Đồng thuận K-Means–GMM (ARI)</td><td colspan="4">${q.agree_ari.toFixed(3)}</td></tr>`;
+build();run();
+</script></body></html>
