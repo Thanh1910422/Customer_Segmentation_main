@@ -1,0 +1,4 @@
+﻿stage,customers,dimensions
+Original numeric data,8950,17
+After automatic feature selection,7160,17
+After PCA selected by parallel analysis,7160,5

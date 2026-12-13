@@ -1,4 +1,3 @@
-
 import sys
 from pathlib import Path
 
@@ -6,17 +5,17 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-import numpy as np  # noqa: E402
-import pandas as pd  # noqa: E402
-from sklearn.model_selection import train_test_split  # noqa: E402
+import numpy as np
+import pandas as pd
 
-from src import config  # noqa: E402
-from src.preprocessing import fit_preprocessor, transform  # noqa: E402
-from src.utils import load_raw, save_csv, save_json, save_model  # noqa: E402
+from sklearn.model_selection import train_test_split
+
+from src import config
+from src.preprocessing import fit_preprocessor, transform
+from src.utils import load_raw, save_csv, save_json, save_model
 
 
 def data_quality_report(df):
-    """Thống kê chất lượng dữ liệu theo từng cột."""
     numeric = df.select_dtypes(include=np.number)
     return pd.DataFrame({
         "so_gia_tri_thieu": df.isna().sum(),
@@ -32,80 +31,132 @@ def data_quality_report(df):
 
 def main():
     print("=" * 72)
-    print("BƯỚC 1: XỬ LÝ DỮ LIỆU VÀ CHIA TRAIN/TEST")
+    print("BUOC 1: TIEN XU LY VA GIAM CHIEU TU DONG")
     print("=" * 72)
+
     raw = load_raw()
-    print(f"Dữ liệu gốc: {raw.shape[0]} khách hàng, {raw.shape[1]} biến.")
-    print(f"Tổng số giá trị thiếu: {int(raw.isna().sum().sum())}")
+    print(f"Du lieu goc: {raw.shape[0]} khach hang, {raw.shape[1]} cot.")
+    print(f"Tong gia tri thieu: {int(raw.isna().sum().sum())}")
 
     evidence_dir = config.PREPROCESSING_RESULTS
     save_csv(raw.head(10), evidence_dir / "01_du_lieu_goc_10_dong.csv",
              index=True)
-    save_csv(data_quality_report(raw), evidence_dir / "02_chat_luong_du_lieu.csv",
-             index=True)
+    save_csv(data_quality_report(raw),
+             evidence_dir / "02_chat_luong_du_lieu.csv", index=True)
 
-    # Chia train/test trước khi học bất kỳ tham số tiền xử lý nào.
+    # Chia train/test truoc khi hoc bat ky tham so nao.
     train_ids, test_ids = train_test_split(
-        raw.index, test_size=config.TEST_SIZE,
+        raw.index,
+        test_size=config.TEST_SIZE,
         random_state=config.RANDOM_STATE
     )
-    train_raw, test_raw = raw.loc[train_ids], raw.loc[test_ids]
-    print(f"Train: {len(train_raw)} khách | Test: {len(test_raw)} khách "
-          f"(test_size={config.TEST_SIZE}, random_state={config.RANDOM_STATE})")
+    train_raw = raw.loc[train_ids]
+    test_raw = raw.loc[test_ids]
+    print(f"Train: {len(train_raw)} | Test: {len(test_raw)}")
 
-    preprocessor = fit_preprocessor(train_raw)
-    print("Biến được dùng:", ", ".join(preprocessor["features"]))
-    if preprocessor["dropped"]:
-        for dropped, kept, value in preprocessor["dropped"]:
-            print(f"  Loại {dropped}: tương quan {value:.3f} với {kept}")
-    else:
-        print("Không có cặp biến nào tương quan tuyệt đối > 0.8.")
-    print("Biến log1p (skew > 1):",
-          ", ".join(preprocessor["log_columns"]) or "không có")
+    # Tat ca cot so duoc phat hien tu dong; khong khai bao danh sach feature.
+    preprocessor = fit_preprocessor(
+        train_raw, random_state=config.RANDOM_STATE
+    )
+
+    print("\n1. TU DONG CHON DAC TRUNG")
+    print("So cot so ban dau:",
+          preprocessor["n_original_numeric_features"])
+    print("So cot sau VarianceThreshold:",
+          preprocessor["n_selected_features"])
+    print("Cot bi loai:", preprocessor["removed_features"] or "Khong co")
+    print("Cac cot duoc bien doi Log1p:",
+          preprocessor["log_columns"] or "Khong co")
+
+    print("\n2. PARALLEL ANALYSIS")
+    print("So lan mo phong:",
+          preprocessor["parallel_analysis_iterations"])
+    print("Nguong phan vi:",
+          preprocessor["parallel_analysis_percentile"], "%")
+    print("So thanh phan PCA duoc chon:",
+          preprocessor["n_components"])
     pca = preprocessor["pca"]
-    print(f"PCA giữ {pca.n_components_} thành phần, giải thích "
-          f"{pca.explained_variance_ratio_.sum():.2%} phương sai (học trên train).")
+    print("Phuong sai giai thich cua cac PC duoc giu:",
+          f"{pca.explained_variance_ratio_.sum():.2%}")
 
-    for split, part in (("train", train_raw), ("test", test_raw), ("all", raw)):
+    # Luu minh chung chi tiet.
+    save_csv(preprocessor["feature_audit"],
+             evidence_dir / "03_feature_selection_audit.csv")
+    save_csv(preprocessor["parallel_analysis"],
+             evidence_dir / "04_parallel_analysis.csv")
+    save_csv(preprocessor["explained_variance"],
+             evidence_dir / "05_pca_explained_variance.csv")
+    save_csv(preprocessor["loadings"],
+             evidence_dir / "06_pca_loadings.csv", index=True)
+    save_csv(preprocessor["correlation"],
+             evidence_dir / "07_feature_correlation_matrix.csv", index=True)
+
+    # Bien doi train/test bang cung mot bo tham so hoc tren train.
+    for split, part in (
+        ("train", train_raw), ("test", test_raw), ("all", raw)
+    ):
         X_scaled, X_pca = transform(part, preprocessor)
         save_csv(X_scaled, config.PROCESSED_DIR / f"{split}_scaled.csv",
                  index=True)
-        save_csv(X_pca, config.PROCESSED_DIR / f"{split}_pca.csv", index=True)
+        save_csv(X_pca, config.PROCESSED_DIR / f"{split}_pca.csv",
+                 index=True)
+
         if split == "train":
-            save_csv(X_scaled.head(10),
-                     evidence_dir / "03_du_lieu_sau_chuan_hoa_10_dong.csv",
-                     index=True)
+            save_csv(
+                X_scaled.head(10),
+                evidence_dir / "08_du_lieu_sau_chuan_hoa_10_dong.csv",
+                index=True
+            )
 
     save_model(preprocessor, config.PREPROCESSOR_PATH)
-    save_json({
+
+    info = {
+        "method": "VarianceThreshold + Horn Parallel Analysis + PCA",
         "features": preprocessor["features"],
-        "dropped": preprocessor["dropped"],
+        "removed_features": preprocessor["removed_features"],
         "log_columns": preprocessor["log_columns"],
+        "n_original_numeric_features":
+            preprocessor["n_original_numeric_features"],
+        "n_selected_features": preprocessor["n_selected_features"],
         "n_components": int(pca.n_components_),
-        "explained_variance_ratio": pca.explained_variance_ratio_.tolist(),
+        "explained_variance_ratio":
+            pca.explained_variance_ratio_.tolist(),
+        "cumulative_explained_variance":
+            float(pca.explained_variance_ratio_.sum()),
+        "parallel_analysis_iterations":
+            preprocessor["parallel_analysis_iterations"],
+        "parallel_analysis_percentile":
+            preprocessor["parallel_analysis_percentile"],
         "n_train": len(train_raw),
         "n_test": len(test_raw),
         "test_size": config.TEST_SIZE,
         "random_state": config.RANDOM_STATE
-    }, config.PREPROCESSING_INFO)
+    }
+    save_json(info, config.PREPROCESSING_INFO)
 
     summary = pd.DataFrame([
-        {"giai_doan": "Du lieu goc", "so_dong": len(raw),
-         "so_bien": raw.shape[1],
-         "so_gia_tri_thieu": int(raw.isna().sum().sum()),
-         "so_dong_trung_lap": int(raw.duplicated().sum())},
-        {"giai_doan": "Train sau xu ly", "so_dong": len(train_raw),
-         "so_bien": len(preprocessor["features"]),
-         "so_gia_tri_thieu": 0, "so_dong_trung_lap": None},
-        {"giai_doan": "Test sau xu ly", "so_dong": len(test_raw),
-         "so_bien": len(preprocessor["features"]),
-         "so_gia_tri_thieu": 0, "so_dong_trung_lap": None},
+        {
+            "stage": "Original numeric data",
+            "customers": len(raw),
+            "dimensions": preprocessor["n_original_numeric_features"]
+        },
+        {
+            "stage": "After automatic feature selection",
+            "customers": len(train_raw),
+            "dimensions": preprocessor["n_selected_features"]
+        },
+        {
+            "stage": "After PCA selected by parallel analysis",
+            "customers": len(train_raw),
+            "dimensions": int(pca.n_components_)
+        }
     ])
-    save_csv(summary, evidence_dir / "04_tong_quan_truoc_sau.csv")
-    print(f"\nĐã lưu dữ liệu xử lý tại {config.PROCESSED_DIR}")
-    print(f"Đã lưu bộ tiền xử lý tại {config.PREPROCESSOR_PATH}")
-    print(f"Minh chứng tiền xử lý tại {evidence_dir}")
-    print("Bước tiếp theo: python src/k_mean/select_k.py")
+    save_csv(summary, evidence_dir / "09_dimension_reduction_summary.csv")
+
+    print("\nDa luu minh chung tai:", evidence_dir)
+    print("Da luu du lieu PCA tai:", config.PROCESSED_DIR)
+    print("BUOC 1 HOAN TAT.")
+    print("Tiep theo: python src/k_mean/select_k.py")
 
 
 if __name__ == "__main__":

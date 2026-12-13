@@ -1,11 +1,3 @@
-"""Ghi tham số mô hình đã huấn luyện vào index.html (trang demo chạy trên trình duyệt).
-
-Chạy trong thư mục dự án SAU KHI đã chạy đủ 8 bước trong src/:
-    python build_web.py
-
-Không huấn luyện lại: đọc bộ tiền xử lý và mô hình đã lưu trong models/,
-dữ liệu đã xử lý trong data/processed/ và bảng so sánh trong results/comparison/.
-"""
 import json
 import re
 
@@ -14,6 +6,7 @@ import pandas as pd
 from scipy.optimize import linear_sum_assignment
 
 from src import config
+from src.debug import show
 from src.evaluation import cluster_profile
 from src.segments import SEGMENT_NAMES, segment_order
 from src.utils import load_model, load_raw, load_split, require
@@ -32,6 +25,8 @@ comparison_path = config.COMPARISON_RESULTS / "model_comparison.csv"
 require(comparison_path, "src/compare_models.py")
 cmp_ = pd.read_csv(comparison_path, encoding="utf-8-sig").set_index("Model")
 K, COV, feats = km.n_clusters, gm.covariance_type, prep["features"]
+show(f"Bước 1: K={K}, GMM covariance='{COV}', biến: {feats}")
+show("Bước 1: bảng so sánh mô hình", cmp_.T, rows=30)
 
 # 2. Kiểm tra index.html có hỗ trợ cấu hình này không.
 html = HTML.read_text(encoding="utf-8")
@@ -47,6 +42,7 @@ if COV != "spherical":
                      "index.html chỉ tính được 'spherical'. Cần sửa gm() trước.")
 if feats != WEB_FEATURES:
     raise SystemExit(f"Tập biến đã đổi ({feats}); giao diện index.html cần cập nhật.")
+show("Bước 2: index.html khớp cấu hình mô hình - tên phân khúc", html_names)
 
 # 3. Dự đoán cho toàn bộ khách hàng và sắp lại nhãn K-Means theo tên phân khúc.
 raw = load_raw()
@@ -62,12 +58,21 @@ gl = gm.predict(P)
 ct = pd.crosstab(gl, kl).reindex(index=range(K), columns=range(K), fill_value=0).values
 r, c = linear_sum_assignment(-ct)
 gmap = [int(c[list(r).index(j)]) for j in range(K)]      # cụm GMM -> phân khúc
+show("Bước 3: thứ tự cụm K-Means theo tên phân khúc (order)", list(order))
+show("Bước 3: nhãn K-Means đã sắp lại / nhãn GMM",
+     pd.DataFrame({"KMeans_goc": km_labels, "KMeans_moi": kl, "GMM": gl},
+                  index=raw.index))
+show("Bước 3: bảng chéo GMM (hàng) x phân khúc K-Means (cột)",
+     pd.DataFrame(ct), rows=K)
+show("Bước 3: ánh xạ cụm GMM -> phân khúc (Hungarian)", gmap)
 
 # 4. Tham số tiền xử lý cho trình duyệt.
 params = [dict(name=f, lo=prep["bounds"][f][0], hi=prep["bounds"][f][1],
                log=f in prep["log_columns"]) for f in feats]
 scaler, pca = prep["scaler"], prep["pca"]
 imp = raw[feats].fillna(prep["medians"])
+show("Bước 4: tham số tiền xử lý gửi cho trình duyệt", pd.DataFrame(params),
+     rows=len(params))
 
 presets = []
 for k in range(K):
@@ -77,12 +82,19 @@ for k in range(K):
 sidx = np.random.RandomState(7).choice(len(P), 240, replace=False)
 pts = [[round(float(P[i, 0]), 2), round(float(P[i, 1]), 2), int(kl[i]), int(gl[i])]
        for i in sidx]
+show("Bước 4: khách hàng mẫu gần tâm nhất của mỗi phân khúc (presets)",
+     pd.DataFrame(presets, index=SEGMENT_NAMES), rows=K)
+show(f"Bước 4: {len(pts)} điểm mẫu để vẽ (PC1, PC2, nhãn KM, nhãn GMM)",
+     np.array(pts))
 
 
 def row(model):
     r_ = cmp_.loc[model]
-    return dict(sil=float(r_.Silhouette), db=float(r_.Davies_Bouldin),
-                ch=float(r_.Calinski_Harabasz), ari=float(r_.Stability_ARI_Mean))
+    result = dict(sil=float(r_.Silhouette), db=float(r_.Davies_Bouldin),
+                  ch=float(r_.Calinski_Harabasz),
+                  ari=float(r_.Stability_ARI_Mean))
+    show(f"Chỉ số của {model} đưa lên web", result)
+    return result
 
 
 M = dict(feats=params, mu=scaler.mean_.round(6).tolist(), sd=scaler.scale_.round(6).tolist(),
@@ -98,6 +110,10 @@ M = dict(feats=params, mu=scaler.mean_.round(6).tolist(), sd=scaler.scale_.round
                  agree_ari=float(cmp_.loc["K-Means", "Agreement_ARI"]), n=int(len(raw))))
 
 # 5. Ghi vào index.html (dữ liệu mô hình + dòng mô tả K / số thành phần PCA).
+show("Bước 5: các khóa của dữ liệu mô hình M ghi vào index.html",
+     {key: (value if not isinstance(value, (list, dict)) or len(str(value)) < 80
+            else f"{type(value).__name__} ({len(value)} phần tử)")
+      for key, value in M.items()})
 js = json.dumps(M, separators=(",", ":"), ensure_ascii=False)
 html, n = re.subn(r"const M=\{.*?\};\n", lambda _: "const M=" + js + ";\n", html, count=1, flags=re.S)
 assert n == 1, "Không tìm thấy dòng 'const M=...;' trong index.html"

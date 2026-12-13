@@ -13,6 +13,7 @@ from sklearn.metrics import (  # noqa: E402
 )
 
 from src import config  # noqa: E402
+from src.debug import show  # noqa: E402
 from src.evaluation import (  # noqa: E402
     cluster_metrics,
     cluster_profile,
@@ -55,6 +56,8 @@ def reference_gmm_row(X_train, X_test, k, covariance_type):
     """Huấn luyện GMM tham khảo (cấu hình BIC ưu tiên) và đo trên test."""
     model = make_gmm(k, covariance_type).fit(X_train)
     labels = model.predict(X_test)
+    show(f"GMM tham khảo ({covariance_type}, K={k}) - số khách test mỗi cụm",
+         pd.Series(labels).value_counts().sort_index(), rows=k)
     metrics = cluster_metrics(X_test, labels, k)
     _, negative_share, _ = silhouette_by_cluster(X_test, labels, k)
     stability_mean, stability_std = stability_ari(
@@ -73,6 +76,7 @@ def reference_gmm_row(X_train, X_test, k, covariance_type):
         "Stability_ARI_Std": stability_std,
         "BIC_Train": float(model.bic(X_train)),
     }
+    show("Dòng kết quả GMM tham khảo", row)
     return row, labels
 
 
@@ -105,12 +109,19 @@ def main():
             "Stability_ARI_Mean": train_eval.loc[0, "Stability_ARI_Mean"],
             "Stability_ARI_Std": train_eval.loc[0, "Stability_ARI_Std"]
         })
+        show(f"Chỉ số {name} đọc từ kết quả các bước trước", rows[-1])
 
     kmeans, gmm = models["K-Means"], models["GMM"]
     X_train = load_split("train")
     X_test, X_all = load_split("test"), load_split("all")
     test_km = kmeans.predict(X_test.to_numpy())
     test_gm = gmm.predict(X_test.to_numpy())
+    show("Nhãn K-Means và GMM trên tập test",
+         pd.DataFrame({"KMeans": test_km, "GMM": test_gm},
+                      index=X_test.index))
+    show("Bảng chéo nhãn K-Means (hàng) x GMM (cột) trên test",
+         pd.crosstab(test_km, test_gm, rownames=["KMeans"],
+                     colnames=["GMM"]), rows=20)
     for row, labels, k_model in ((rows[0], test_km, kmeans.n_clusters),
                                  (rows[1], test_gm, gmm.n_components)):
         _, row["Negative_Silhouette_Share"], _ = silhouette_by_cluster(
@@ -144,6 +155,7 @@ def main():
     comparison.loc[0, ["Agreement_ARI", "Agreement_NMI"]] = [agreement_ari,
                                                             agreement_nmi]
     comparison.insert(1, "Evaluated_On", "Test (chỉ số) / Train (ổn định)")
+    show("Bảng so sánh đầy đủ (dạng chuyển vị)", comparison.T, rows=30)
 
     print("\nBẢNG SO SÁNH (chỉ số đo trên tập test)")
     print(comparison.drop(columns=["Evaluated_On"]).round(4)
@@ -159,6 +171,8 @@ def main():
         values = comparison.set_index("Model")[column]
         winner = values.idxmax() if direction == "max" else values.idxmin()
         wins[winner] += 1
+        show(f"Tiêu chí {column} ({direction}) -> thắng: {winner}",
+             values.round(4), rows=len(values))
         detail = ", ".join(f"{m}={v:.4f}" for m, v in values.items())
         print(f"  {column:<26} -> {winner:<24} ({detail})")
     main_models = {m: w for m, w in wins.items() if "tham khảo" not in m}
@@ -183,6 +197,9 @@ def main():
     segments["GMM_Confidence"] = all_proba.max(axis=1)
     for component in range(all_proba.shape[1]):
         segments[f"GMM_Probability_{component}"] = all_proba[:, component]
+    show("Bảng phân khúc toàn bộ khách hàng (trước khi đặt tên)",
+         segments[["Split", "KMeans_Cluster", "GMM_Cluster",
+                   "GMM_Confidence"]])
 
     # Đặt tên phân khúc theo hồ sơ hành vi (không phụ thuộc số thứ tự cụm).
     profile_km = cluster_profile(raw, all_km)
@@ -194,6 +211,13 @@ def main():
                     "KMeans_Segment", pd.Series(all_km).map(names_km).values)
     segments.insert(segments.columns.get_loc("GMM_Cluster") + 1,
                     "GMM_Segment", pd.Series(all_gm).map(names_gm).values)
+    show("Bảng phân khúc sau khi gắn tên",
+         segments[["Split", "KMeans_Cluster", "KMeans_Segment",
+                   "GMM_Cluster", "GMM_Segment", "GMM_Confidence"]])
+    show("Số khách mỗi phân khúc K-Means / GMM",
+         pd.DataFrame({"KMeans": segments["KMeans_Segment"].value_counts(),
+                       "GMM": segments["GMM_Segment"].value_counts()})
+         .fillna(0).astype(int), rows=20)
     print("\nPHÂN KHÚC K-MEANS (toàn bộ khách hàng) - TRUNG BÌNH")
     print(profile_km[["Cluster", "Segment", "Customer_Count", "Percentage",
                       "BALANCE", "PURCHASES", "CASH_ADVANCE", "CREDIT_LIMIT",
@@ -219,6 +243,9 @@ def main():
 
     boundary = all_proba.max(axis=1) < config.BOUNDARY_CONFIDENCE
     segments["GMM_Boundary"] = boundary
+    show("Khách hàng ở vùng ranh giới GMM",
+         segments.loc[boundary, ["GMM_Cluster", "GMM_Segment",
+                                 "GMM_Confidence"]])
     print(f"\nKhách hàng ở vùng ranh giới GMM (xác suất < "
           f"{config.BOUNDARY_CONFIDENCE:.0%}): {boundary.mean():.1%} "
           f"({int(boundary.sum())} khách) - nên xem xét thủ công khi áp chính sách.")

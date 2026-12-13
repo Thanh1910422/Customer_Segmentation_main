@@ -1,5 +1,5 @@
 {
-  "best_k": 5,
+  "best_k": 6,
   "k_min": 4,
   "scan_min": 2,
   "k_max": 10,

@@ -12,6 +12,7 @@ from sklearn.metrics import (
 )
 
 from src import config
+from src.debug import show, show_line
 
 
 def cluster_metrics(X, labels, n_clusters):
@@ -36,20 +37,21 @@ def cluster_metrics(X, labels, n_clusters):
             "Davies_Bouldin": davies_bouldin_score(X, labels),
             "Calinski_Harabasz": calinski_harabasz_score(X, labels)
         })
+    show_line(f"{len(labels)} khách, K={n_clusters}",
+              ty_le_cum=np.round(shares, 3),
+              Silhouette=result["Silhouette"],
+              DB=result["Davies_Bouldin"],
+              CH=result["Calinski_Harabasz"])
     return result
 
 
 def stability_ari(make_model, X, n_runs=config.STABILITY_RUNS,
                   fraction=config.STABILITY_FRACTION):
-    """Độ ổn định bằng subsampling.
-
-    Mỗi lần huấn luyện trên `fraction` dữ liệu (seed khác nhau), dự đoán lại
-    toàn bộ X, rồi tính ARI trung bình giữa mọi cặp lần chạy.
-    make_model(random_state) trả về một mô hình chưa huấn luyện.
-    """
     X = np.asarray(X)
     rng = np.random.RandomState(config.RANDOM_STATE)
     sample_size = int(len(X) * fraction)
+    show(f"Bước 1: {n_runs} lần lấy mẫu con {fraction:.0%} "
+         f"({sample_size}/{len(X)} khách), huấn luyện lại và dự đoán toàn bộ X")
     label_runs = []
     for random_state in range(n_runs):
         indices = rng.choice(len(X), size=sample_size, replace=False)
@@ -58,12 +60,18 @@ def stability_ari(make_model, X, n_runs=config.STABILITY_RUNS,
             print(f"Cảnh báo: seed={random_state} không hội tụ, bỏ qua.")
             continue
         label_runs.append(model.predict(X))
+        show_line(f"Lần {random_state + 1}/{n_runs} (seed={random_state})",
+                  so_khach_moi_cum=np.bincount(label_runs[-1]))
     if len(label_runs) < 2:
         raise RuntimeError("Không đủ lần chạy hợp lệ để tính ARI.")
     scores = [
         adjusted_rand_score(label_runs[a], label_runs[b])
         for a, b in combinations(range(len(label_runs)), 2)
     ]
+    show(f"Bước 2: ARI giữa {len(scores)} cặp lần chạy - thống kê",
+         pd.Series(scores).describe())
+    show(f"Kết quả: Stability ARI = {np.mean(scores):.4f} "
+         f"± {np.std(scores):.4f}")
     return float(np.mean(scores)), float(np.std(scores))
 
 
@@ -72,7 +80,14 @@ def generalization_ari(make_model, X_test, predicted_labels):
     từ mô hình train. ARI gần 1 = cấu trúc cụm lặp lại trên dữ liệu mới."""
     X_test = np.asarray(X_test)
     own_labels = make_model(config.RANDOM_STATE).fit(X_test).predict(X_test)
-    return float(adjusted_rand_score(predicted_labels, own_labels))
+    score = float(adjusted_rand_score(predicted_labels, own_labels))
+    show("Bước 1: bảng chéo nhãn mô hình train (hàng) và mô hình học lại "
+         "trên test (cột)",
+         pd.crosstab(np.asarray(predicted_labels), own_labels,
+                     rownames=["train_model"], colnames=["test_model"]),
+         rows=20)
+    show(f"Kết quả: Generalization ARI = {score:.4f}")
+    return score
 
 
 def cluster_shares(train_labels, test_labels, n_clusters):
@@ -87,6 +102,7 @@ def cluster_shares(train_labels, test_labels, n_clusters):
     table["Difference_pp"] = (
         table["Test_Percentage"] - table["Train_Percentage"]
     )
+    show("Tỷ lệ (%) khách mỗi cụm trên train/test", table, rows=n_clusters)
     return table
 
 
@@ -99,6 +115,8 @@ def cluster_profile(raw, labels):
     counts = grouped.size()
     profile.insert(0, "Customer_Count", counts)
     profile.insert(1, "Percentage", counts / len(numeric) * 100)
+    show(f"Hồ sơ cụm (TRUNG BÌNH biến gốc) trên {len(numeric)} khách",
+         profile.reset_index(), rows=len(profile))
     return profile.reset_index()
 
 
@@ -118,15 +136,14 @@ def silhouette_ci(X, labels, n_boot=config.BOOTSTRAP_RUNS, level=0.95):
             values.append(silhouette_score(X[idx], labels[idx]))
     alpha = (1 - level) / 2 * 100
     low, high = np.percentile(values, [alpha, 100 - alpha])
+    show(f"{len(values)} giá trị Silhouette bootstrap (mẫu {size} khách/lần)"
+         " - thống kê", pd.Series(values).describe())
+    show(f"Kết quả: trung bình={np.mean(values):.4f}, "
+         f"KTC {level:.0%} = [{low:.4f}, {high:.4f}]")
     return float(np.mean(values)), float(low), float(high)
 
 
 def silhouette_by_cluster(X, labels, n_clusters):
-    """Silhouette từng mẫu -> trung bình theo cụm và tỷ lệ mẫu âm.
-
-    Mẫu có silhouette < 0 gần cụm khác hơn cụm của chính nó (dễ gán nhầm).
-    Trả về (bảng theo cụm, tỷ lệ mẫu âm toàn bộ, mảng silhouette từng mẫu).
-    """
     X, labels = np.asarray(X), np.asarray(labels)
     values = silhouette_samples(X, labels)
     table = pd.DataFrame({
@@ -137,6 +154,10 @@ def silhouette_by_cluster(X, labels, n_clusters):
                            if np.any(labels == c) else np.nan
                            for c in range(n_clusters)]
     })
+    show("Bước 1: silhouette từng khách hàng", values)
+    show("Bước 2: silhouette trung bình và tỷ lệ âm theo cụm "
+         f"(tỷ lệ âm toàn bộ = {(values < 0).mean():.2%})",
+         table, rows=n_clusters)
     return table, float((values < 0).mean()), values
 
 
@@ -152,15 +173,12 @@ def cluster_profile_median(raw, labels, columns=None):
     counts = grouped.size()
     profile.insert(0, "Customer_Count", counts)
     profile.insert(1, "Percentage", counts / len(numeric) * 100)
+    show(f"Hồ sơ cụm (TRUNG VỊ biến gốc) trên {len(numeric)} khách",
+         profile.reset_index(), rows=len(profile))
     return profile.reset_index()
 
 
 def train_test_silhouette_report(X_train, train_labels, X_test, test_labels):
-    """So sánh Silhouette train/test bằng khoảng tin cậy bootstrap 95%.
-
-    Trả về (bảng, kết luận dạng chữ). Hai khoảng giao nhau = tương đương,
-    không kết luận "test tốt hơn" hay "test kém hơn".
-    """
     rows = []
     for split, X, labels in (("Train", X_train, train_labels),
                              ("Test", X_test, test_labels)):
@@ -168,6 +186,7 @@ def train_test_silhouette_report(X_train, train_labels, X_test, test_labels):
         rows.append({"Split": split, "Silhouette_Bootstrap_Mean": mean,
                      "CI95_Low": low, "CI95_High": high})
     table = pd.DataFrame(rows)
+    show("Bảng Silhouette bootstrap train/test", table)
     train, test = table.iloc[0], table.iloc[1]
     overlap = (test["CI95_Low"] <= train["CI95_High"]
                and train["CI95_Low"] <= test["CI95_High"])
@@ -180,6 +199,7 @@ def train_test_silhouette_report(X_train, train_labels, X_test, test_labels):
     else:
         verdict = ("Silhouette test cao hơn train có ý nghĩa: kiểm tra lại "
                    "cách chia dữ liệu (test có thể dễ hơn train).")
+    show(f"Kết luận (KTC giao nhau = {overlap})", verdict)
     return table, verdict
 
 

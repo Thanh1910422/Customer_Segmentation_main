@@ -7,6 +7,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from src import config  # noqa: E402
+from src.debug import show  # noqa: E402
 from src.k_mean.model import scan_k  # noqa: E402
 from src.utils import load_split, save_csv, save_json  # noqa: E402
 from src.visualization import plot_elbow, plot_silhouette  # noqa: E402
@@ -25,8 +26,8 @@ def main():
         f"nghiệp vụ K={config.KMEANS_K_MIN}..{config.KMEANS_K_MAX} "
         f"(cụm nhỏ nhất >= {config.MIN_CLUSTER_SHARE:.0%})."
     )
-    # Minh bạch: so với K nhỏ hơn mức tối thiểu nghiệp vụ.
     chosen = table.loc[table["k"] == best_k].iloc[0]
+    show(f"Dòng chỉ số của K được chọn (K={best_k})", chosen.to_dict())
     reference = table[~table["in_business_range"]]
     if not reference.empty:
         top = reference.loc[reference["silhouette"].idxmax()]

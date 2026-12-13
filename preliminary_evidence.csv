@@ -1,0 +1,14 @@
+﻿Chi_tieu,Gia_tri,Ghi_chu
+So khach hang,8950.0,Du lieu goc
+So cot so (khong tinh CUST_ID),17.0,Tu dong phat hien
+So cot sau VarianceThreshold,17.0,Khong co cot phuong sai bang 0
+So PC theo Horn Parallel Analysis,5.0,"500 hoan vi, nguong phan vi 95%"
+Tong phuong sai 5 PC,79.9283,Phan tram
+"Silhouette train, 17D",0.21396,KMeans K=5
+"Silhouette train, PCA 5D",0.27505,KMeans K=5
+"Davies-Bouldin train, 17D",1.58377,Thap hon la tot hon
+"Davies-Bouldin train, PCA 5D",1.28038,Thap hon la tot hon
+"Silhouette test, 17D",0.22564,"KMeans fit tren train, predict test"
+"Silhouette test, PCA 5D",0.28577,"KMeans fit tren train, predict test"
+"Davies-Bouldin test, 17D",1.57111,Thap hon la tot hon
+"Davies-Bouldin test, PCA 5D",1.27637,Thap hon la tot hon

@@ -8,12 +8,15 @@ import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 
+from src.debug import show, show_line  # noqa: E402
+
 
 def _save(fig, path):
     Path(path).parent.mkdir(parents=True, exist_ok=True)
     fig.tight_layout()
     fig.savefig(path, dpi=150)
     plt.close(fig)
+    show_line("Đã lưu biểu đồ", path=str(path))
 
 
 def _shade_reference(ax, selection):
@@ -22,6 +25,7 @@ def _shade_reference(ax, selection):
         return
     reference = selection.loc[~selection["in_business_range"], "k"]
     if not reference.empty:
+        show_line("Tô xám vùng K tham khảo", K=reference.tolist())
         ax.axvspan(reference.min() - 0.5, reference.max() + 0.5,
                    color="grey", alpha=0.15,
                    label="Chỉ tham khảo (dưới K tối thiểu nghiệp vụ)")
@@ -29,6 +33,8 @@ def _shade_reference(ax, selection):
 
 def plot_elbow(selection, path, selected_k):
     """Inertia theo K, đánh dấu K được chọn."""
+    show(f"Dữ liệu vẽ Elbow (K được chọn = {selected_k})",
+         selection[["k", "inertia"]], rows=len(selection))
     fig, ax = plt.subplots(figsize=(8, 5))
     ax.plot(selection["k"], selection["inertia"], marker="o")
     ax.axvline(selected_k, color="tab:red", linestyle="--",
@@ -43,6 +49,8 @@ def plot_elbow(selection, path, selected_k):
 
 def plot_silhouette(selection, path, selected_k):
     """Silhouette theo K, đánh dấu K được chọn."""
+    show(f"Dữ liệu vẽ Silhouette (K được chọn = {selected_k})",
+         selection[["k", "silhouette"]], rows=len(selection))
     fig, ax = plt.subplots(figsize=(8, 5))
     ax.plot(selection["k"], selection["silhouette"], marker="o")
     chosen = selection.loc[selection["k"] == selected_k, "silhouette"]
@@ -58,6 +66,14 @@ def plot_silhouette(selection, path, selected_k):
 
 def plot_gmm_information_criteria(records, chosen, path):
     """BIC/AIC theo số thành phần cho từng covariance_type."""
+    show("Dữ liệu vẽ BIC (hàng = K, cột = covariance_type, chỉ cấu hình "
+         "hợp lệ)",
+         records[records["valid"]].pivot(index="n_components",
+                                         columns="covariance_type",
+                                         values="bic"), rows=20)
+    show("Cấu hình được đánh dấu", {k: chosen[k] for k in
+                                     ("n_components", "covariance_type",
+                                      "bic", "aic")})
     fig, axes = plt.subplots(1, 2, figsize=(13, 5))
     for covariance_type, group in records.groupby("covariance_type"):
         valid = group[group["valid"]]
@@ -93,6 +109,12 @@ def plot_clusters(X_pca, labels_by_model, path, dims=(0, 1), title_suffix=""):
     colors = plt.get_cmap("tab10")
     x_values = X_pca.iloc[:, dims[0]].to_numpy()
     y_values = X_pca.iloc[:, dims[1]].to_numpy()
+    show(f"Dữ liệu scatter PC{dims[0] + 1}/PC{dims[1] + 1}: {len(X_pca)} điểm",
+         X_pca.iloc[:, list(dims)])
+    show("Số điểm mỗi cụm theo mô hình",
+         pd.DataFrame({name: pd.Series(np.asarray(lab)).value_counts()
+                       for name, lab in labels_by_model.items()})
+         .fillna(0).astype(int).sort_index(), rows=20)
     for ax, (name, labels) in zip(axes[0], labels_by_model.items()):
         labels = np.asarray(labels)
         for color_index, cluster in enumerate(np.unique(labels)):
@@ -118,6 +140,7 @@ def plot_cluster_sizes(labels_by_model, path, title="Kích thước cụm"):
          for name, labels in labels_by_model.items()],
         axis=1
     ).fillna(0).sort_index()
+    show("Số khách hàng mỗi cụm (dữ liệu vẽ cột)", counts, rows=20)
     fig, ax = plt.subplots(figsize=(9, 5))
     counts.plot(kind="bar", ax=ax)
     ax.set(title=title, xlabel="Nhãn cụm", ylabel="Số khách hàng")
@@ -133,6 +156,8 @@ def plot_cluster_heatmaps(X_scaled, labels_by_model, path):
     for ax, (name, labels) in zip(axes[:, 0], labels_by_model.items()):
         means = X_scaled.assign(Cluster=np.asarray(labels)) \
             .groupby("Cluster").mean()
+        show(f"{name}: trung bình biến chuẩn hóa theo cụm (dữ liệu heatmap)",
+             means, rows=len(means))
         heatmap = ax.imshow(means.to_numpy(), cmap="coolwarm", vmin=-2,
                             vmax=2, aspect="auto")
         ax.set_xticks(np.arange(len(means.columns)))
@@ -148,6 +173,8 @@ def plot_cluster_heatmaps(X_scaled, labels_by_model, path):
 
 def plot_train_test_shares(shares, path, model_name):
     """So sánh tỷ lệ cụm giữa train và test."""
+    show(f"{model_name}: tỷ lệ cụm train/test (dữ liệu vẽ)",
+         shares[["Cluster", "Train_Percentage", "Test_Percentage"]], rows=20)
     fig, ax = plt.subplots(figsize=(9, 5))
     shares.set_index("Cluster")[["Train_Percentage", "Test_Percentage"]] \
         .rename(columns={"Train_Percentage": "Train",
@@ -161,6 +188,8 @@ def plot_train_test_shares(shares, path, model_name):
 def plot_silhouette_samples(values, labels, path, title):
     """Biểu đồ silhouette từng mẫu, nhóm theo cụm (dạng 'lưỡi dao')."""
     values, labels = np.asarray(values), np.asarray(labels)
+    show("Silhouette từng mẫu theo cụm (dữ liệu vẽ) - thống kê",
+         pd.Series(values).groupby(labels).describe(), rows=20)
     colors = plt.get_cmap("tab10")
     fig, ax = plt.subplots(figsize=(8, 6))
     y_low = 10

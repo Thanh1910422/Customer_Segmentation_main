@@ -6,9 +6,11 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 
 from src import config  # noqa: E402
+from src.debug import show  # noqa: E402
 from src.evaluation import (  # noqa: E402
     cluster_metrics,
     cluster_profile,
@@ -38,7 +40,21 @@ def main():
     if not model.converged_:
         raise RuntimeError(f"GMM ({cov}, K={k}) không hội tụ.")
     labels = model.predict(X_train.to_numpy())
-    confidence = model.predict_proba(X_train.to_numpy()).max(axis=1)
+    proba = model.predict_proba(X_train.to_numpy())
+    confidence = proba.max(axis=1)
+    show(f"Tham số GMM sau huấn luyện (converged={model.converged_}, "
+         f"n_iter={model.n_iter_}) - trọng số mỗi thành phần",
+         pd.Series(model.weights_, name="weight"), rows=k)
+    show("Trung bình (means_) mỗi thành phần",
+         pd.DataFrame(model.means_, columns=X_train.columns), rows=k)
+    show(f"Hiệp phương sai (covariances_, kiểu '{cov}')",
+         np.asarray(model.covariances_), rows=k)
+    show("Xác suất thuộc từng cụm + nhãn + độ tin cậy (train)",
+         pd.DataFrame(proba, index=X_train.index,
+                      columns=[f"P_{c}" for c in range(k)])
+         .assign(Cluster=labels, Confidence=confidence))
+    show("Số khách mỗi cụm (train)",
+         pd.Series(labels).value_counts().sort_index(), rows=k)
     save_model(model, config.GMM_MODEL)
     print(f"Đã huấn luyện GMM K={k}, covariance_type={cov} "
           f"trên {len(X_train)} khách hàng.")

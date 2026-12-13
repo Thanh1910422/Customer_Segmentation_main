@@ -9,6 +9,7 @@ if str(ROOT) not in sys.path:
 import pandas as pd  # noqa: E402
 
 from src import config  # noqa: E402
+from src.debug import show  # noqa: E402
 from src.evaluation import (  # noqa: E402
     CH_NOTE,
     cluster_metrics,
@@ -41,6 +42,12 @@ def main():
     test_proba = model.predict_proba(X_test.to_numpy())
     test_labels = test_proba.argmax(axis=1)
     test_confidence = test_proba.max(axis=1)
+    show("Xác suất, nhãn và độ tin cậy dự đoán trên tập test",
+         pd.DataFrame(test_proba, index=X_test.index,
+                      columns=[f"P_{c}" for c in range(k)])
+         .assign(Cluster=test_labels, Confidence=test_confidence))
+    show("Phân bố độ tin cậy trên test",
+         pd.Series(test_confidence).describe())
 
     gen_ari = generalization_ari(
         lambda seed: make_gmm(k, cov, seed), X_test, test_labels

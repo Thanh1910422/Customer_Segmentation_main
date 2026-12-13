@@ -1,24 +1,29 @@
 {
-  "n_components": 5,
-  "covariance_type": "spherical",
+  "n_components": 6,
+  "covariance_type": "tied",
   "rule": "silhouette",
-  "bic": 113095.02627799434,
-  "aic": 112826.85193285611,
-  "silhouette": 0.2782125066162346,
+  "bic": 120610.35725994372,
+  "aic": 120266.54399694598,
+  "silhouette": 0.21636673489018513,
   "bic_best_covariance_type": "full",
-  "bic_best_at_k": 55941.28309421054,
+  "bic_best_at_k": 91434.65718298138,
   "k_source": "cùng K với K-Means để so sánh công bằng",
   "bic_scan_minimum": {
-    "n_components": 14,
+    "n_components": 15,
     "covariance_type": "full",
-    "bic": 37228.13508535915,
-    "at_search_boundary": false
+    "bic": 83593.21344617986,
+    "at_search_boundary": true
   },
   "bic_local_minima": [
     {
-      "n_components": 14,
-      "covariance_type": "full",
-      "bic": 37228.13508535915
+      "n_components": 4,
+      "covariance_type": "diag",
+      "bic": 119790.79923877609
+    },
+    {
+      "n_components": 13,
+      "covariance_type": "diag",
+      "bic": 110868.45930972703
     }
   ]
 }

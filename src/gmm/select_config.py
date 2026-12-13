@@ -7,6 +7,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from src import config  # noqa: E402
+from src.debug import show  # noqa: E402
 from src.gmm.model import (  # noqa: E402
     bic_local_minima,
     scan_gmm,
@@ -36,6 +37,9 @@ def main():
     chosen = select_covariance(records, k)
     valid = records[records["valid"]]
     scan_min = valid.loc[valid["bic"].idxmin()]
+    show(f"{len(valid)}/{len(records)} cấu hình hợp lệ; cấu hình BIC thấp "
+         "nhất toàn dải", scan_min.drop(labels=["error"]).to_dict())
+    show("Cấu hình được chọn", chosen)
     minima = bic_local_minima(records)
 
     print(f"\nChọn GMM K={k}, covariance_type={chosen['covariance_type']} "

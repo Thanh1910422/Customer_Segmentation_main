@@ -9,6 +9,7 @@ if str(ROOT) not in sys.path:
 import pandas as pd  # noqa: E402
 
 from src import config  # noqa: E402
+from src.debug import show  # noqa: E402
 from src.evaluation import (  # noqa: E402
     cluster_metrics,
     cluster_profile,
@@ -35,6 +36,14 @@ def main():
 
     model = make_kmeans(k).fit(X_train.to_numpy())
     labels = model.predict(X_train.to_numpy())
+    show(f"Tâm cụm K-Means (n_iter={model.n_iter_}, "
+         f"inertia={model.inertia_:.2f})",
+         pd.DataFrame(model.cluster_centers_, columns=X_train.columns),
+         rows=k)
+    show("Nhãn cụm của tập train",
+         pd.DataFrame({"Cluster": labels}, index=X_train.index))
+    show("Số khách mỗi cụm (train)",
+         pd.Series(labels).value_counts().sort_index(), rows=k)
     save_model(model, config.KMEANS_MODEL)
     print(f"Đã huấn luyện K-Means K={k} trên {len(X_train)} khách hàng.")
 

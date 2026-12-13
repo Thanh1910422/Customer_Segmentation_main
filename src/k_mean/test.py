@@ -9,6 +9,7 @@ if str(ROOT) not in sys.path:
 import pandas as pd  # noqa: E402
 
 from src import config  # noqa: E402
+from src.debug import show  # noqa: E402
 from src.evaluation import (  # noqa: E402
     CH_NOTE,
     cluster_metrics,
@@ -39,6 +40,12 @@ def main():
 
     train_labels = model.predict(X_train.to_numpy())
     test_labels = model.predict(X_test.to_numpy())
+    show("Nhãn dự đoán tập test",
+         pd.DataFrame({"Cluster": test_labels}, index=X_test.index))
+    show("Khoảng cách từ khách test tới từng tâm (transform)",
+         pd.DataFrame(model.transform(X_test.to_numpy()),
+                      index=X_test.index,
+                      columns=[f"Dist_{c}" for c in range(k)]))
 
     gen_ari = generalization_ari(
         lambda seed: make_kmeans(k, seed), X_test, test_labels
