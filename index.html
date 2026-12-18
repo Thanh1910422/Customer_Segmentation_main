@@ -10,7 +10,7 @@ html{scroll-padding-top:env(safe-area-inset-top,0px)}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 .w{max-width:1080px;margin:0 auto;padding:20px 16px 40px}
-h1{font-size:22px;margin:0 0 2px}h2{font-size:15px;margin:0 0 12px}
+h1{font-size:clamp(30px,4.5vw,44px);font-weight:800;letter-spacing:-.5px;line-height:1.15;color:var(--ac);margin:0 0 8px}h2{font-size:15px;margin:0 0 12px}
 .sub{color:var(--mut);margin:0 0 18px;font-size:13px}
 .g{display:grid;gap:16px;grid-template-columns:1fr}
 @media(min-width:860px){.g{grid-template-columns:360px 1fr}}
@@ -36,8 +36,75 @@ button:hover{border-color:var(--ac)}
 .sc.on{outline:2px solid var(--ac)}.sc strong{display:block;color:var(--tx);font-size:14px}
 .t{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:13px}td,th{padding:6px 8px;border-bottom:1px solid var(--bd);text-align:right}th:first-child,td:first-child{text-align:left}
 .n{font-size:12.5px;color:var(--mut);margin-top:10px}
+/* ===== Giao diện nâng cấp ===== */
+:root{--sh:0 1px 2px rgba(16,24,40,.05),0 8px 24px rgba(16,24,40,.06)}
+body{background:radial-gradient(900px 400px at 85% -100px,rgba(47,91,234,.14),transparent 70%),radial-gradient(700px 360px at 0% -80px,rgba(43,182,115,.10),transparent 70%),var(--bg);background-attachment:fixed;font-size:15.5px;-webkit-font-smoothing:antialiased}
+.w{max-width:1180px;padding:32px 20px 56px}
+h1{background:linear-gradient(90deg,#2f5bea,#7a4dff 60%,#e5484d);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;margin-bottom:10px}
+.sub{font-size:15px;max-width:900px;line-height:1.65;margin-bottom:26px}
+h2{font-size:17px;font-weight:700;display:flex;align-items:center;gap:10px;margin-bottom:16px}
+h2::before{content:"";width:5px;height:18px;border-radius:3px;background:linear-gradient(180deg,#2f5bea,#7a4dff)}
+.g{gap:22px}
+.c{border-radius:18px;padding:22px;box-shadow:var(--sh);transition:box-shadow .2s,transform .2s}
+.c:hover{box-shadow:0 2px 4px rgba(16,24,40,.06),0 14px 34px rgba(16,24,40,.10)}
+.f{margin-bottom:16px}.f label{font-size:13.5px;font-weight:500;align-items:center}
+.f input[type=number]{border-radius:9px;padding:5px 9px;font-weight:600;transition:border-color .15s,box-shadow .15s}
+.f input[type=number]:focus{outline:none;border-color:var(--ac);box-shadow:0 0 0 3px rgba(47,91,234,.18)}
+.f input[type=range]{height:6px;cursor:pointer}
+button{font-size:13px;padding:6px 13px;font-weight:500;transition:all .15s}
+button:hover{background:var(--ac);border-color:var(--ac);color:#fff;transform:translateY(-1px);box-shadow:0 4px 10px rgba(47,91,234,.25)}
+.b{border-radius:14px;padding:16px 18px;border-left-width:6px;background:var(--card);box-shadow:0 1px 2px rgba(16,24,40,.04)}
+.b small{font-size:12.5px}.b strong{font-size:20px;margin:4px 0 6px}.b p{font-size:13.5px;line-height:1.5}
+.pb{font-size:12.5px;margin:5px 0}.pb i{height:9px;border-radius:5px}.pb i b{border-radius:5px;transition:width .4s ease}
+.tag{font-size:12.5px;padding:4px 12px;font-weight:600;background:var(--bg)}
+.sg{gap:14px}
+.sc{border-radius:14px;padding:14px 16px;font-size:13px;line-height:1.5;transition:transform .15s,box-shadow .15s}
+.sc:hover{transform:translateY(-3px);box-shadow:var(--sh)}
+.sc strong{font-size:15.5px;margin-bottom:4px}
+table{font-size:14px}th{font-weight:700;color:var(--mut);font-size:12.5px;text-transform:uppercase;letter-spacing:.4px}
+td,th{padding:10px 12px}tbody tr:hover td{background:rgba(47,91,234,.05)}
+.n{font-size:13px;line-height:1.6}
+/* ===== Hero + KPI + legend ===== */
+.hero{position:relative;padding:30px 30px 26px;border-radius:24px;margin-bottom:22px;background:linear-gradient(135deg,rgba(47,91,234,.10),rgba(122,77,255,.08) 55%,rgba(229,72,77,.07));border:1px solid var(--bd);box-shadow:var(--sh);overflow:hidden}
+.hero::after{content:"";position:absolute;right:-60px;top:-60px;width:220px;height:220px;border-radius:50%;background:radial-gradient(circle,rgba(122,77,255,.22),transparent 70%);pointer-events:none}
+.bdg{display:inline-block;font-size:12px;font-weight:600;letter-spacing:.5px;text-transform:uppercase;color:var(--ac);background:var(--card);border:1px solid var(--bd);padding:5px 12px;border-radius:999px;margin-bottom:12px}
+.thm{position:absolute;right:20px;top:18px;z-index:2;width:40px;height:40px;padding:0;font-size:18px;border-radius:50%;background:var(--card)}
+.kp{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin-top:18px;position:relative;z-index:1}
+.kp div{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:12px 16px}
+.kp b{display:block;font-size:26px;font-weight:800;line-height:1.2;color:var(--ac)}
+.kp span{font-size:12.5px;color:var(--mut)}
+.lg{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:12px;font-size:12.5px;color:var(--mut)}
+.lg i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}
+.b{position:relative}
+/* ===== Chat Gemini ===== */
+.cf{position:fixed;right:22px;bottom:22px;z-index:50;width:60px;height:60px;padding:0;font-size:26px;border-radius:50%;color:#fff;border:0;background:linear-gradient(135deg,#4285f4,#9b72cb 55%,#d96570);box-shadow:0 8px 24px rgba(66,133,244,.45)}
+.cf:hover{transform:scale(1.08);background:linear-gradient(135deg,#4285f4,#9b72cb 55%,#d96570)}
+.cp{position:fixed;right:22px;bottom:96px;z-index:50;width:min(400px,calc(100vw - 32px));height:min(560px,calc(100vh - 120px));display:none;flex-direction:column;background:var(--card);border:1px solid var(--bd);border-radius:20px;box-shadow:0 20px 60px rgba(16,24,40,.28);overflow:hidden}
+.cp.open{display:flex}
+.ch1{display:flex;align-items:center;gap:10px;padding:13px 16px;border-bottom:1px solid var(--bd);background:linear-gradient(135deg,rgba(47,91,234,.10),rgba(122,77,255,.08))}
+.ch1 .av{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;color:#fff;background:linear-gradient(135deg,#4285f4,#9b72cb 55%,#d96570)}
+.ch1 b{font-size:15px;display:block;line-height:1.2}.ch1 small{color:var(--mut);font-size:12px}
+.ch1 button{margin-left:auto;border:0;background:transparent;font-size:18px;padding:4px 8px}.ch1 button:hover{background:var(--bg);color:var(--tx);transform:none;box-shadow:none}
+.cx{padding:8px 16px;font-size:12px;color:var(--mut);border-bottom:1px solid var(--bd);background:var(--bg)}
+.cl{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:10px}
+.cm{max-width:86%;padding:9px 13px;border-radius:14px;white-space:pre-wrap;font-size:14px;line-height:1.5;word-break:break-word}
+.cm.u{align-self:flex-end;background:var(--ac);color:#fff;border-bottom-right-radius:4px}
+.cm.a{align-self:flex-start;background:var(--bg);border:1px solid var(--bd);border-bottom-left-radius:4px}
+.cm.e{align-self:flex-start;background:rgba(229,72,77,.10);border:1px solid rgba(229,72,77,.4);color:#c4343a}
+.cs{display:flex;flex-wrap:wrap;gap:6px;padding:0 14px 10px}.cs button{font-size:12px;padding:4px 10px}
+.cfm{display:flex;gap:8px;padding:10px 14px;border-top:1px solid var(--bd)}
+.cfm input{flex:1;min-width:0;font:inherit;font-size:14px;padding:9px 13px;border:1px solid var(--bd);border-radius:999px;background:var(--bg);color:var(--tx)}
+.cfm input:focus{outline:none;border-color:var(--ac);box-shadow:0 0 0 3px rgba(47,91,234,.18)}
+.cfm button{background:var(--ac);color:#fff;border-color:var(--ac);font-weight:600;padding:0 16px}
+.cfm button:disabled{opacity:.5;cursor:wait}
+.sc.on{outline:none;box-shadow:0 0 0 2px var(--ac),var(--sh);transform:translateY(-2px)}
+button:active{transform:scale(.96)}
+@media(max-width:600px){.hero{padding:22px 18px}.c{padding:16px}.thm{top:12px;right:12px}}
 </style></head><body><div class="w">
+<div class="hero"><button id="th" class="thm" title="Đổi giao diện sáng/tối">🌙</button>
+<span class="bdg">Machine Learning · K-Means &amp; GMM</span>
 <h1>Phân khúc khách hàng thẻ tín dụng</h1>
+<div class="kp" id="kp"></div></div>
 <p class="sub">Mô hình K-Means và GMM (K=5) huấn luyện trên tập train (80%), phân khúc <span id="nn"></span> khách hàng · tiền xử lý: winsorize 1–99%, log1p, chuẩn hóa, PCA 6 thành phần. Mọi tính toán chạy ngay trên trình duyệt.</p>
 <div class="g">
 <div class="c"><h2>Thông tin khách hàng</h2>
@@ -73,11 +140,11 @@ M.feats.forEach((f,i)=>{const n=$("n"+i),r=$("r"+i);n.oninput=()=>{x[i]=parseFlo
 $("pr").innerHTML="<span class='sub' style='margin:5px 4px 0 0'>Mẫu:</span>"+S.map((s,k)=>`<button data-k="${k}">${s}</button>`).join("");
 $("pr").querySelectorAll("button").forEach(b=>b.onclick=()=>{x=Object.values(M.presets[+b.dataset.k]);build();run()})}
 function run(){const p=proj(x),k=km(p),g=gm(p),gi=g.indexOf(Math.max(...g)),gk=M.gmap[gi],gc=Math.max(...g);
-$("res").innerHTML=`<div class="b" style="border-left-color:${C[k]}"><small>K-Means</small><strong>${N[k]}</strong><p>${D[k]}</p></div>
-<div class="b" style="border-left-color:${C[gk]}"><small>GMM · độ chắc chắn ${F.format(gc*100)}%</small><strong>${N[gk]}</strong>
+$("res").innerHTML=`<div class="b" style="border-left-color:${C[k]};background:linear-gradient(135deg,${C[k]}1f,transparent 70%)"><small>K-Means</small><strong>${N[k]}</strong><p>${D[k]}</p></div>
+<div class="b" style="border-left-color:${C[gk]};background:linear-gradient(135deg,${C[gk]}1f,transparent 70%)"><small>GMM · độ chắc chắn ${F.format(gc*100)}%</small><strong>${N[gk]}</strong>
 ${g.map((v,j)=>`<div class="pb"><span>${S[M.gmap[j]]}</span><i><b style="width:${v*100}%;background:${C[M.gmap[j]]}"></b></i><span>${F.format(v*100)}%</span></div>`).join("")}</div>`;
 $("ag").innerHTML=gk===k?`<span class="tag">Hai mô hình đồng thuận</span>`:`<span class="tag">Hai mô hình khác nhau: khách hàng nằm gần ranh giới giữa hai phân khúc</span>`;
-chart(p,k);cards(k)}
+chart(p,k);cards(k);CUR={k,gk,gc,g}}
 function chart(p,k){const W=520,H=330,m=28,pts=M.pts,xs=pts.map(a=>a[0]).concat(p[0]),ys=pts.map(a=>a[1]).concat(p[1]);
 const x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);
 const X=v=>m+(v-x0)/(x1-x0)*(W-2*m),Y=v=>H-m-(v-y0)/(y1-y0)*(H-2*m);
@@ -89,5 +156,31 @@ function cards(k){$("sg").innerHTML=N.map((n,i)=>{const d=M.medians[i];return `<
 const q=M.metrics;$("mt").innerHTML="<tr><th>Mô hình</th><th>Silhouette</th><th>Davies–Bouldin</th><th>Calinski–Harabasz</th><th>Độ ổn định (ARI)</th></tr>"+
 [["K-Means",q.kmeans],["GMM (spherical)",q.gmm]].map(([n,m])=>`<tr><td>${n}</td><td>${m.sil.toFixed(3)}</td><td>${m.db.toFixed(3)}</td><td>${F.format(m.ch)}</td><td>${m.ari.toFixed(3)}</td></tr>`).join("")+
 `<tr><td>Đồng thuận K-Means–GMM (ARI)</td><td colspan="4">${q.agree_ari.toFixed(3)}</td></tr>`;
+$("kp").innerHTML=[[F.format(q.n),"khách hàng được phân khúc"],[N.length,"phân khúc hành vi"],[q.kmeans.sil.toFixed(3),"Silhouette K-Means"],[F.format(q.agree_ari*100)+"%","đồng thuận K-Means–GMM (ARI)"]].map(([v,t])=>`<div><b>${v}</b><span>${t}</span></div>`).join("");
+$("sv").insertAdjacentHTML("afterend",`<div class="lg">${S.map((s,i)=>`<span><i style="background:${C[i]}"></i>${s}</span>`).join("")}</div>`);
+const root=document.documentElement,th=$("th"),dk=()=>root.dataset.theme==="dark"||(!root.dataset.theme&&matchMedia("(prefers-color-scheme:dark)").matches);
+const sync=()=>th.textContent=dk()?"☀️":"🌙";sync();
+th.onclick=()=>{root.dataset.theme=dk()?"light":"dark";sync()};
+let CUR=null;
+const chatHTML=`<button class="cf" id="cf" title="Hỏi đáp với Gemini">✦</button>
+<div class="cp" id="cp"><div class="ch1"><div class="av">✦</div><div><b>Trợ lý Gemini</b><small>Hỏi đáp về khách hàng &amp; phân khúc</small></div><button id="cc" title="Đóng">✕</button></div>
+<div class="cx" id="cx"></div><div class="cl" id="cl"></div><div class="cs" id="cs"></div>
+<form class="cfm" id="cfm"><input id="cq" placeholder="Hỏi về khách hàng này..." autocomplete="off"><button id="cb">Gửi</button></form></div>`;
+document.body.insertAdjacentHTML("beforeend",chatHTML);
+const cmsgs=[];
+function ctxText(){if(!CUR)return"";const{k,gk,gc,g}=CUR;
+return `Khách hàng đang nhập:\n${M.feats.map((f,i)=>`- ${L[i]}: ${x[i]}`).join("\n")}\n\nK-Means xếp: ${N[k]} (${D[k]})\nGMM xếp: ${N[gk]} với độ chắc chắn ${F.format(gc*100)}%; xác suất từng phân khúc: ${g.map((v,j)=>`${S[M.gmap[j]]} ${F.format(v*100)}%`).join(", ")}\nHai mô hình ${gk===k?"đồng thuận":"khác nhau (khách gần ranh giới)"}.\n\nCác phân khúc K-Means (tỷ lệ khách; trung vị chi tiêu/ứng tiền mặt/hạn mức/trả đủ):\n${N.map((n,i)=>{const d=M.medians[i];return `- ${n}: ${F.format(M.km.sizes[i]/M.metrics.n*100)}%; ${D[i]} Trung vị: ${F.format(d[1])}/${F.format(d[2])}/${F.format(d[3])}/${F.format(d[7]*100)}%`}).join("\n")}\n\nChất lượng mô hình (test): K-Means Silhouette ${q.kmeans.sil.toFixed(3)}, GMM ${q.gmm.sil.toFixed(3)}; ARI đồng thuận ${q.agree_ari.toFixed(3)}. Silhouette ~0,29 nghĩa là các cụm nằm trên phổ hành vi liên tục.`}
+function cadd(t,c){const d=document.createElement("div");d.className="cm "+c;d.textContent=t;$("cl").appendChild(d);$("cl").scrollTop=1e9;return d}
+function cctx(){$("cx").textContent=CUR?`Đang xét: ${N[CUR.k]} (K-Means) · GMM ${F.format(CUR.gc*100)}%`:""}
+async function cask(t){t=t.trim();if(!t)return;cadd(t,"u");$("cb").disabled=true;const w=cadd("Đang trả lời…","a");
+try{const r=await fetch("/api/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({question:t,context:ctxText(),history:cmsgs})});
+const j=await r.json();if(!r.ok)throw new Error(j.error||r.status);w.textContent=j.answer;cmsgs.push({role:"user",text:t},{role:"model",text:j.answer})}
+catch(e){w.className="cm e";w.textContent=location.protocol==="file:"?"Chưa kết nối được. Hãy chạy `python server.py` rồi mở http://localhost:8000 (không mở trực tiếp file index.html).":"Lỗi: "+e.message}
+$("cb").disabled=false;$("cl").scrollTop=1e9}
+$("cf").onclick=()=>{$("cp").classList.toggle("open");cctx();if($("cp").classList.contains("open"))$("cq").focus()};
+$("cc").onclick=()=>$("cp").classList.remove("open");
+$("cfm").onsubmit=e=>{e.preventDefault();const v=$("cq").value;$("cq").value="";cask(v)};
+["Vì sao khách này thuộc nhóm này?","Nên chăm sóc nhóm này thế nào?","Khách này có rủi ro không?"].forEach(s=>{const b=document.createElement("button");b.type="button";b.textContent=s;b.onclick=()=>cask(s);$("cs").appendChild(b)});
+cadd("Xin chào! Mình giải thích được vì sao khách hàng đang nhập thuộc phân khúc này và gợi ý cách chăm sóc. Bạn muốn hỏi gì?","a");
 build();run();
 </script></body></html>
