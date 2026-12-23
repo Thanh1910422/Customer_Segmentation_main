@@ -76,8 +76,6 @@ def stability_ari(make_model, X, n_runs=config.STABILITY_RUNS,
 
 
 def generalization_ari(make_model, X_test, predicted_labels):
-    """Huấn luyện lại mô hình độc lập chỉ trên test và so với nhãn dự đoán
-    từ mô hình train. ARI gần 1 = cấu trúc cụm lặp lại trên dữ liệu mới."""
     X_test = np.asarray(X_test)
     own_labels = make_model(config.RANDOM_STATE).fit(X_test).predict(X_test)
     score = float(adjusted_rand_score(predicted_labels, own_labels))
@@ -201,7 +199,3 @@ def train_test_silhouette_report(X_train, train_labels, X_test, test_labels):
                    "cách chia dữ liệu (test có thể dễ hơn train).")
     show(f"Kết luận (KTC giao nhau = {overlap})", verdict)
     return table, verdict
-
-
-CH_NOTE = ("Lưu ý: Calinski-Harabasz tăng theo số mẫu nên KHÔNG so sánh "
-           "trực tiếp CH giữa train và test (hai tập khác kích thước).")

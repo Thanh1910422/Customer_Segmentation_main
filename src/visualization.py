@@ -1,4 +1,3 @@
-"""Các hàm vẽ biểu đồ dùng chung."""
 from pathlib import Path
 
 import matplotlib

@@ -1,4 +1,3 @@
-"""Định nghĩa mô hình K-Means và hàm quét số cụm K."""
 import numpy as np
 import pandas as pd
 from sklearn.cluster import KMeans

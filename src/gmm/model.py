@@ -1,4 +1,3 @@
-"""Định nghĩa mô hình GMM, hàm quét BIC/AIC và chọn covariance_type."""
 import warnings
 
 import numpy as np

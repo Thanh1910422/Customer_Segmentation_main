@@ -1,4 +1,3 @@
-"""Cấu hình chung: đường dẫn, tham số chia dữ liệu và tham số mô hình."""
 import os
 from pathlib import Path
 

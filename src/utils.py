@@ -1,4 +1,3 @@
-"""Hàm tiện ích đọc/ghi dùng chung giữa các bước."""
 import json
 from pathlib import Path
 

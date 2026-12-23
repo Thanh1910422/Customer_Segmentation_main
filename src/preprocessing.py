@@ -1,12 +1,3 @@
-"""
-Tien xu ly tu dong cho Customer Segmentation.
-
-- Tu dong lay tat ca cot so (khong can khai bao danh sach feature).
-- VarianceThreshold loai cot co phuong sai bang 0.
-- Log1p tu dong cho cot khong am co skewness > 1.
-- Parallel Analysis (Horn) tu dong xac dinh so thanh phan PCA.
-- Tat ca tham so hoc duoc tren TRAIN; TEST chi duoc transform.
-"""
 import numpy as np
 import pandas as pd
 
@@ -36,14 +27,6 @@ def _numeric_feature_frame(df):
 def _parallel_analysis(X, n_iter=PARALLEL_ANALYSIS_ITERATIONS,
                        percentile=PARALLEL_ANALYSIS_PERCENTILE,
                        random_state=42):
-    """
-    Horn Parallel Analysis:
-    So sanh eigenvalue du lieu that voi phan vi 95% eigenvalue
-    tu du lieu ngau nhien (hoan vi doc lap tung cot).
-
-    So component duoc giu la chuoi lien tiep tu PC1 ma eigenvalue
-    du lieu that lon hon nguong ngau nhien.
-    """
     X = np.asarray(X, dtype=float)
     n_samples, n_features = X.shape
 
@@ -99,10 +82,6 @@ def _parallel_analysis(X, n_iter=PARALLEL_ANALYSIS_ITERATIONS,
 
 
 def fit_preprocessor(train_df, random_state=42):
-    """
-    Hoc toan bo tham so tien xu ly chi tren tap TRAIN.
-    Khong nhan danh sach feature do nguoi dung tu khai bao.
-    """
     numeric = _numeric_feature_frame(train_df)
 
     # Thong ke dau vao va dien khuyet thieu bang median cua TRAIN.

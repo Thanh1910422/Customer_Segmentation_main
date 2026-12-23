@@ -1,14 +1,3 @@
-"""In dữ liệu trung gian sau từng bước xử lý.
-
-Dùng: show("Mô tả bước", du_lieu)
-- Tự ghi tên hàm đang gọi, ví dụ: [fit_preprocessor] Bước 3: ...
-- DataFrame/Series: in kích thước + config.PRINT_ROWS dòng đầu.
-- Mảng numpy: in kích thước, kiểu dữ liệu + vài dòng đầu.
-- dict / list / số: in giá trị (rút gọn nếu dài).
-
-Tắt toàn bộ phần in thêm: đặt VERBOSE = False trong src/config.py
-hoặc chạy với biến môi trường CS_VERBOSE=0.
-"""
 import sys
 
 import numpy as np

@@ -1,10 +1,3 @@
-"""Phân cụm theo 4 biến hành vi (thang 0-1) để các cụm tách rõ hơn.
-
-Chạy độc lập, không ghi đè mô hình hay kết quả của quy trình chính.
-Mọi tham số được học trên train; test chỉ dùng để đánh giá.
-Chỉ số ở đây đo trên không gian 4 biến, KHÔNG so trực tiếp được với chỉ số
-đo trên không gian PCA 6 chiều của quy trình chính.
-"""
 import sys
 from pathlib import Path
 
