@@ -1,0 +1,31 @@
+{
+  "method": "Sequential Forward Selection + KNN imputation",
+  "n_neighbors": 15,
+  "zero_share": 0.05,
+  "zero_features": [
+    "PURCHASES",
+    "ONEOFF_PURCHASES",
+    "INSTALLMENTS_PURCHASES",
+    "CASH_ADVANCE",
+    "PURCHASES_FREQUENCY",
+    "ONEOFF_PURCHASES_FREQUENCY",
+    "PURCHASES_INSTALLMENTS_FREQUENCY",
+    "CASH_ADVANCE_FREQUENCY",
+    "CASH_ADVANCE_TRX",
+    "PURCHASES_TRX",
+    "PRC_FULL_PAYMENT"
+  ],
+  "min_agreement": 0.9,
+  "min_gain": 0.01,
+  "features": [
+    "PURCHASES_TRX",
+    "BALANCE",
+    "CASH_ADVANCE_TRX",
+    "ONEOFF_PURCHASES_FREQUENCY",
+    "PURCHASES_INSTALLMENTS_FREQUENCY",
+    "PAYMENTS",
+    "BALANCE_FREQUENCY"
+  ],
+  "agreement_train": 0.9336592178770949,
+  "agreement_test": 0.929608938547486
+}
