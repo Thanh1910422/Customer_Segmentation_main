@@ -1,4 +1,3 @@
-"""Các hàm đánh giá phân cụm dùng chung cho K-Means và GMM."""
 from itertools import combinations
 
 import numpy as np
@@ -199,3 +198,7 @@ def train_test_silhouette_report(X_train, train_labels, X_test, test_labels):
                    "cách chia dữ liệu (test có thể dễ hơn train).")
     show(f"Kết luận (KTC giao nhau = {overlap})", verdict)
     return table, verdict
+
+
+CH_NOTE = ("Lưu ý: Calinski-Harabasz tăng theo số mẫu nên KHÔNG so sánh "
+           "trực tiếp CH giữa train và test (hai tập khác kích thước).")
