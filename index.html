@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Phân khúc khách hàng thẻ tín dụng</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>💳</text></svg>">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+
+<!-- Thanh bên: trợ lý Gemini -->
+<aside class="sidebar">
+  <div class="chathead">
+    <strong>✦ Trợ lý Gemini</strong>
+    <p class="cap">Hỏi đáp về khách hàng &amp; phân khúc</p>
+  </div>
+  <p class="cap" id="status"></p>
+  <div class="msgs" id="msgs"></div>
+  <div class="suggest" id="suggest"></div>
+  <form class="chatin" id="chatform">
+    <input id="question" placeholder="Hỏi về khách hàng này…" autocomplete="off">
+    <button type="submit" aria-label="Gửi">↑</button>
+  </form>
+</aside>
+
+<main class="main">
+  <!-- Khung tiêu đề + 4 chỉ số -->
+  <section class="hero">
+    <h1>Phân khúc khách hàng thẻ tín dụng</h1>
+    <div class="badge">Machine Learning · K-Means &amp; GMM</div>
+    <div class="kpis" id="kpis"></div>
+  </section>
+
+  <div class="cols">
+    <section class="card card-input">
+      <h4>Thông tin khách hàng</h4>
+      <div class="presets" id="presets"><span class="cap">Mẫu:</span></div>
+      <div id="inputs"></div>
+    </section>
+
+    <div class="right">
+      <section class="card">
+        <h4>Kết quả phân khúc</h4>
+        <div class="res-row">
+          <div class="res" id="res_km">
+            <p class="res-lab">K-Means</p>
+            <h3 id="km_name"></h3>
+            <p class="res-desc" id="km_desc"></p>
+          </div>
+          <div class="res" id="res_gm">
+            <p class="res-lab" id="gm_lab"></p>
+            <h3 id="gm_name"></h3>
+            <div id="bars"></div>
+          </div>
+        </div>
+        <div class="tags" id="tags"></div>
+      </section>
+
+      <section class="card">
+        <h4>Vị trí trên mặt phẳng PC1–PC2</h4>
+        <svg id="chart" viewBox="0 0 1000 560" role="img" aria-label="Biểu đồ PC1–PC2"></svg>
+        <p class="cap" id="chart_note"></p>
+      </section>
+    </div>
+  </div>
+
+  <section class="card">
+    <h4 id="seg_title"></h4>
+    <div class="segs" id="segs"></div>
+  </section>
+
+  <section class="card card-metrics">
+    <h4>Chất lượng mô hình (đo trên tập test)</h4>
+    <table id="metrics"></table>
+    <p class="cap" id="metrics_note"></p>
+  </section>
+</main>
+
+<script>
+const D = __DATA__;
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const segs = D.segments, INPUTS = D.groups.flatMap(g => g.inputs);
+let values = {...D.presets[0]}, last = null, timer = null, history = [];
+
+/* ---------- phần cố định ---------- */
+$("kpis").innerHTML = D.kpis.map(([v, t]) => `<div class="kpi"><strong>${v}</strong><p class="cap">${t}</p></div>`).join("");
+segs.forEach((s, k) => {
+  const b = document.createElement("button");
+  b.className = "pill"; b.textContent = s.short; b.onclick = () => setValues(D.presets[k]);
+  $("presets").appendChild(b);
+});
+$("seg_title").textContent = D.segTitle;
+$("chart_note").textContent = `Chấm mờ là mẫu ${D.nPoints} khách hàng, màu theo cụm K-Means; vòng tròn lớn là khách hàng đang nhập.`;
+$("metrics").innerHTML = "<thead><tr><th>Mô hình</th><th>Silhouette</th><th>Davies–Bouldin</th><th>Calinski–Harabasz</th><th>Độ ổn định (ARI)</th></tr></thead><tbody>"
+  + D.metrics.map(r => "<tr>" + r.map(c => `<td>${esc(c)}</td>`).join("") + "</tr>").join("") + "</tbody>";
+$("metrics_note").textContent = D.metricsNote;
+
+/* ---------- ô nhập ---------- */
+const decimals = inp => inp.kind === "money" ? 2 : inp.kind === "ratio" ? 2 : 0;
+function inputHTML(inp) {
+  if (inp.kind === "ratio")
+    return `<div class="field"><label for="${inp.name}">${esc(inp.label)}</label>
+      <div class="slider"><span class="bubble" id="${inp.name}__b"></span>
+      <input type="range" id="${inp.name}" min="0" max="1" step="0.01"></div></div>`;
+  return `<div class="field"><label for="${inp.name}">${esc(inp.label)}</label>
+    <div class="num"><input type="text" inputmode="decimal" id="${inp.name}">
+    <button type="button" data-d="-1" data-n="${inp.name}" aria-label="Giảm">−</button>
+    <button type="button" data-d="1" data-n="${inp.name}" aria-label="Tăng">+</button></div></div>`;
+}
+$("inputs").innerHTML = D.groups.map(g => `<div class="gh">${esc(g.title)}</div>` + g.inputs.map(inputHTML).join("")).join("");
+
+function show(inp) {
+  const el = $(inp.name), v = values[inp.name];
+  if (inp.kind === "ratio") {
+    el.value = v;
+    const b = $(inp.name + "__b");
+    b.textContent = Number(v).toFixed(2);
+    b.style.left = `calc(${v * 100}% + ${(0.5 - v) * 20}px)`;
+    el.style.setProperty("--p", v * 100 + "%");
+  } else if (document.activeElement !== el) {
+    el.value = Number(v).toFixed(decimals(inp));
+  }
+  const minus = el.parentElement.querySelector('[data-d="-1"]');
+  if (minus) minus.disabled = v <= 0;
+}
+INPUTS.forEach(inp => {
+  const el = $(inp.name);
+  if (inp.kind === "ratio") {
+    el.oninput = () => { values[inp.name] = +el.value; show(inp); schedule(); };
+  } else {
+    el.oninput = () => { const v = parseFloat(el.value.replace(",", ".")); if (!isNaN(v) && v >= 0) { values[inp.name] = v; schedule(); } };
+    el.onblur = () => show(inp);
+    el.onkeydown = e => { if (e.key === "Enter") el.blur(); };
+  }
+});
+document.querySelectorAll(".num button").forEach(b => b.onclick = () => {
+  const inp = INPUTS.find(i => i.name === b.dataset.n);
+  const step = inp.kind === "money" ? inp.step : 1;
+  values[inp.name] = Math.max(0, +(values[inp.name] + step * b.dataset.d).toFixed(decimals(inp)));
+  show(inp); schedule(0);
+});
+function setValues(v) { values = {...v}; INPUTS.forEach(show); schedule(0); }
+function schedule(ms = 150) { clearTimeout(timer); timer = setTimeout(predict, ms); }
+
+/* ---------- dự đoán ---------- */
+async function predict() {
+  const res = await fetch("/api/predict", {method: "POST", headers: {"Content-Type": "application/json"},
+                                           body: JSON.stringify({values})});
+  if (!res.ok) return;
+  last = await res.json(); render(last);
+}
+function render(r) {
+  const km = segs[r.k], gm = segs[r.gk];
+  $("res_km").style.setProperty("--seg", km.color);
+  $("res_gm").style.setProperty("--seg", gm.color);
+  $("km_name").textContent = km.name; $("km_desc").textContent = km.desc;
+  $("gm_lab").textContent = `GMM (${D.cov}) · độ chắc chắn ${r.gcText}%`;
+  $("gm_name").textContent = gm.name;
+  $("bars").innerHTML = segs.map((s, j) => `<div class="pb"><span>${esc(s.short)}</span>
+      <div class="track"><div style="width:${Math.min(100, r.g[j] * 100)}%;background:${s.color}"></div></div>
+      <b>${r.gText[j]}%</b></div>`).join("");
+  $("tags").innerHTML = `<span class="tag">${esc(r.agree)}</span>` + r.warn.map(w => `<span class="tag warn">⚠ ${esc(w)}</span>`).join("");
+  $("status").textContent = r.status;
+  $("segs").innerHTML = segs.map((s, i) => `<div class="sc${i === r.k ? " on" : ""}" style="--seg:${s.color}">
+      <strong>${esc(s.name)}</strong><p class="cap">${s.share}% khách hàng<br>${esc(s.desc)}<br>${esc(s.median)}</p></div>`).join("");
+  drawChart(r.p, r.k);
+}
+
+/* ---------- biểu đồ PC1–PC2 (SVG) ---------- */
+function ticks(a, b) {
+  const raw = (b - a) / 6, mag = 10 ** Math.floor(Math.log10(raw));
+  const step = [1, 2, 5, 10].map(m => m * mag).find(s => s >= raw);
+  const out = []; for (let t = Math.ceil(a / step) * step; t <= b + 1e-9; t += step) out.push(+t.toFixed(6));
+  return out;
+}
+function drawChart(p, k) {
+  const W = 1000, L = 90, R = 20, T = 15, B = 80, H = 560;
+  const xs = D.points.map(q => q[0]).concat(p[0]), ys = D.points.map(q => q[1]).concat(p[1]);
+  const pad = (lo, hi) => { const d = (hi - lo) * 0.05 || 1; return [lo - d, hi + d]; };
+  const [x0, x1] = pad(Math.min(...xs), Math.max(...xs)), [y0, y1] = pad(Math.min(...ys), Math.max(...ys));
+  const X = v => L + (v - x0) / (x1 - x0) * (W - L - R), Y = v => T + (y1 - v) / (y1 - y0) * (H - T - B);
+  let s = "";
+  ticks(x0, x1).forEach(t => s += `<line x1="${X(t)}" x2="${X(t)}" y1="${H - B}" y2="${H - B + 6}" class="ax"/><text x="${X(t)}" y="${H - B + 30}" text-anchor="middle">${String(t).replace("-", "−")}</text>`);
+  ticks(y0, y1).forEach(t => s += `<line x1="${L - 6}" x2="${L}" y1="${Y(t)}" y2="${Y(t)}" class="ax"/><text x="${L - 12}" y="${Y(t) + 7}" text-anchor="end">${String(t).replace("-", "−")}</text>`);
+  s += `<line x1="${L}" x2="${W - R}" y1="${H - B}" y2="${H - B}" class="ax"/><line x1="${L}" x2="${L}" y1="${T}" y2="${H - B}" class="ax"/>`;
+  s += `<text x="${(L + W - R) / 2}" y="${H - B + 62}" text-anchor="middle" class="title">${esc(D.axis[0])}</text>`;
+  s += `<text transform="translate(26 ${(T + H - B) / 2}) rotate(-90)" text-anchor="middle" class="title">${esc(D.axis[1])}</text>`;
+  D.points.forEach(([a, b, c]) => s += `<circle cx="${X(a).toFixed(1)}" cy="${Y(b).toFixed(1)}" r="4.5" fill="${segs[c].color}" opacity=".5"><title>${esc(segs[c].short)}</title></circle>`);
+  s += `<circle cx="${X(p[0])}" cy="${Y(p[1])}" r="20" fill="none" stroke="${segs[k].color}" stroke-width="1.8"/>`;
+  s += `<circle cx="${X(p[0])}" cy="${Y(p[1])}" r="11" fill="${segs[k].color}" stroke="#fff" stroke-width="3"><title>Khách hàng đang nhập · ${esc(segs[k].short)}</title></circle>`;
+  $("chart").innerHTML = s;
+  // chú thích màu: HTML bên dưới để chữ đúng 19px
+  let lg = document.querySelector(".legend");
+  if (!lg) { lg = document.createElement("div"); lg.className = "legend"; $("chart").after(lg); }
+  lg.innerHTML = segs.map(g => `<span><i style="background:${g.color}"></i>${esc(g.short)}</span>`).join("");
+}
+
+/* ---------- trợ lý Gemini ---------- */
+function addMsg(role, text) {
+  const d = document.createElement("div");
+  d.className = "msg " + role;
+  d.innerHTML = (role === "assistant" ? '<span class="av">✦</span>' : '<span class="av">🙂</span>') + `<p>${esc(text).replace(/\n/g, "<br>")}</p>`;
+  $("msgs").appendChild(d); d.scrollIntoView({block: "nearest"});
+  return d;
+}
+addMsg("assistant", "Xin chào! Mình giải thích được vì sao khách hàng đang nhập thuộc phân khúc này và gợi ý cách chăm sóc. Bạn muốn hỏi gì?");
+["Vì sao khách này thuộc nhóm này?", "Nên chăm sóc nhóm này thế nào?", "Khách này có rủi ro không?"].forEach(q => {
+  const b = document.createElement("button"); b.className = "pill wide"; b.textContent = q; b.onclick = () => ask(q);
+  $("suggest").appendChild(b);
+});
+$("chatform").onsubmit = e => { e.preventDefault(); const q = $("question").value.trim(); if (q) { $("question").value = ""; ask(q); } };
+async function ask(q) {
+  addMsg("user", q);
+  const wait = addMsg("assistant", "Đang trả lời…");
+  let answer;
+  try {
+    const res = await fetch("/api/chat", {method: "POST", headers: {"Content-Type": "application/json"},
+                                          body: JSON.stringify({question: q, values, history})});
+    const j = await res.json(); answer = j.answer || ("Lỗi: " + j.error);
+  } catch (e) { answer = "Lỗi: không kết nối được máy chủ."; }
+  wait.querySelector("p").innerHTML = esc(answer).replace(/\n/g, "<br>");
+  history.push({role: "user", text: q}, {role: "assistant", text: answer});
+}
+
+INPUTS.forEach(show);
+predict();
+</script>
+</body>
+</html>

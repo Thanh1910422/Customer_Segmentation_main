@@ -5,4 +5,9 @@ matplotlib==3.11.2
 seaborn==0.13.2
 scikit-learn==1.9.1
 scipy==1.18.1
-streamlit==1.69.0
+
+# Tùy chọn: vẽ thêm biểu đồ UMAP (results/plots/clusters_umap.png)
+# umap-learn
+
+# Trang web (app.py)
+flask==3.1.3

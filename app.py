@@ -1,16 +1,17 @@
-"""Trang web phân khúc khách hàng thẻ tín dụng, viết hoàn toàn bằng Python (Streamlit).
+"""Trang web phân khúc khách hàng thẻ tín dụng (Flask) – chạy trên máy và trên Vercel.
 
-Trang đọc trực tiếp mô hình đã huấn luyện trong models/ (preprocessor, K-Means, GMM),
-nên luôn khớp với kết quả hiện tại (số cụm K, dạng hiệp phương sai GMM, tập biến).
+Toàn bộ xử lý viết bằng Python trong tệp này; phần giao diện nằm riêng ở index.html
+(bố cục) và style.css (màu, phông). Trang đọc trực tiếp mô hình đã huấn luyện trong
+models/ (preprocessor, K-Means, GMM), nên luôn khớp với kết quả hiện tại.
 
 Cách dùng trên máy:
     1. Chạy pipeline (xem README) để có models/ và results/comparison/.
     2. python src/select_web_features.py   (chọn 7 biến nhập; app.py tự chạy nếu thiếu)
     3. (Tùy chọn, cho khung hỏi đáp) tạo file .env:  GEMINI_API_KEY=khoa_cua_ban
-    4. streamlit run app.py      (hoặc: python app.py)
+    4. python app.py   rồi mở http://localhost:8000
 
-Triển khai: Streamlit Community Cloud (share.streamlit.io), chọn repo và tệp app.py;
-khóa Gemini đặt trong mục Secrets:  GEMINI_API_KEY = "khoa_cua_ban"
+Triển khai Vercel: đẩy repo lên GitHub, Import vào Vercel (Framework Preset: Flask);
+khóa Gemini đặt trong Settings → Environment Variables:  GEMINI_API_KEY
 """
 import json
 import os
@@ -23,11 +24,10 @@ os.environ.setdefault("CS_VERBOSE", "0")       # tắt in dữ liệu trung gian
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 
-import altair as alt
 import joblib
 import numpy as np
 import pandas as pd
-import streamlit as st
+from flask import Flask, Response, jsonify, request
 from scipy.optimize import linear_sum_assignment
 from sklearn.model_selection import train_test_split
 
@@ -275,9 +275,15 @@ class Engine:
                 "p": (float(p[0, 0]), float(p[0, 1])), "warn": warn}
 
 
-@st.cache_resource(show_spinner="Đang nạp mô hình…")
+_ENGINE = None
+
+
 def get_engine():
-    return Engine()
+    """Nạp mô hình một lần cho mỗi tiến trình (Vercel giữ lại giữa các lần gọi)."""
+    global _ENGINE
+    if _ENGINE is None:
+        _ENGINE = Engine()
+    return _ENGINE
 
 
 # ---------------------------------------------------------------------------
@@ -294,11 +300,6 @@ SYSTEM = (
 
 def load_key():
     key = os.environ.get("GEMINI_API_KEY", "").strip()
-    if not key:
-        try:
-            key = str(st.secrets.get("GEMINI_API_KEY", "")).strip()
-        except Exception:  # noqa: BLE001 - không có secrets.toml
-            key = ""
     env = ROOT / ".env"
     if not key and env.exists():
         for line in env.read_text(encoding="utf-8").splitlines():
@@ -353,209 +354,116 @@ def context_text(E, x, r):
 
 
 # ---------------------------------------------------------------------------
-# 4. Giao diện Streamlit (màu, phông, bo góc lấy từ style.css và .streamlit/config.toml)
+# 4. Máy chủ web (Flask): trang chính + 2 API
 # ---------------------------------------------------------------------------
+PAGE = ROOT / "index.html"
 STYLE = ROOT / "style.css"
+PORT = int(os.environ.get("PORT", 8000))
 
 
-def apply_preset(E, k):
-    for name, v in E.presets[k].items():
-        st.session_state[name] = v
+def page_data(E):
+    """Mọi số liệu cố định mà giao diện cần, gửi kèm trang một lần."""
+    m = E.metrics
+    segs = []
+    for i, s in enumerate(E.segments):
+        d = E.medians.loc[i]
+        segs.append({**s, "share": fmt(E.sizes[i] / E.n * 100),
+                     "median": f"Trung vị: chi tiêu {fmt(d.PURCHASES)} · ứng tiền {fmt(d.CASH_ADVANCE)} · "
+                               f"hạn mức {fmt(d.CREDIT_LIMIT)} · trả đủ {fmt(d.PRC_FULL_PAYMENT * 100, 0)}%"})
+    groups = [{"title": t, "inputs": [i for i in E.inputs if i["kind"] == k]} for t, k in GROUPS]
+    return {
+        "kpis": [[fmt(E.n, 0), "khách hàng được phân khúc"], [str(E.K), "phân khúc hành vi"],
+                 [f"{m['K-Means']['sil']:.3f}", "Silhouette K-Means"],
+                 [f"{fmt(E.agree_ari * 100, 1)}%", "đồng thuận K-Means–GMM (ARI)"]],
+        "groups": [g for g in groups if g["inputs"]],
+        "presets": E.presets, "segments": segs, "cov": E.gm.covariance_type,
+        "segTitle": f"{NUMBER_WORDS.get(E.K, E.K)} phân khúc (K-Means)",
+        "points": [[round(float(a), 3), round(float(b), 3), int(E.segments.index(
+            next(s for s in E.segments if s["short"] == c)))]
+                   for a, b, c in E.points.itertuples(index=False)],
+        "nPoints": len(E.points),
+        "axis": [f"PC1 ({fmt(E.ev[0] * 100)}% phương sai)", f"PC2 ({fmt(E.ev[1] * 100)}%)"],
+        "metrics": [["K-Means", f"{m['K-Means']['sil']:.3f}", f"{m['K-Means']['db']:.3f}",
+                     fmt(m["K-Means"]["ch"]), f"{m['K-Means']['ari']:.3f}"],
+                    [f"GMM ({E.gm.covariance_type})", f"{m['GMM']['sil']:.3f}", f"{m['GMM']['db']:.3f}",
+                     fmt(m["GMM"]["ch"]), f"{m['GMM']['ari']:.3f}"],
+                    ["Đồng thuận K-Means–GMM (ARI)", "", "", "", f"{E.agree_ari:.3f}"]],
+        "metricsNote": f"Silhouette khoảng {fmt(round(m['K-Means']['sil'], 2))} cho thấy các cụm nằm trên "
+                       "một phổ hành vi liên tục, không tách biệt hoàn toàn; khách hàng gần ranh giới "
+                       "có thể được hai mô hình xếp khác nhau.",
+    }
 
 
-def input_widget(inp):
-    """Tần suất/tỷ lệ (0–1): thanh kéo. Số tiền, số giao dịch: ô nhập số có nút − / +."""
-    name, lab = inp["name"], inp["label"]
-    if inp["kind"] == "ratio":
-        st.slider(lab, min_value=0.0, max_value=1.0, step=0.01, key=name)
-    elif inp["kind"] == "count":
-        st.number_input(lab, min_value=0, step=1, key=name)
-    else:
-        st.number_input(lab, min_value=0.0, step=inp["step"], format="%.2f", key=name)
+def read_values(E, payload):
+    """Lấy 7 giá trị nhập từ yêu cầu; thiếu hoặc sai kiểu thì dùng mẫu thứ nhất."""
+    vals = payload.get("values", payload) if isinstance(payload, dict) else {}
+    out = {}
+    for inp in E.inputs:
+        try:
+            v = max(0.0, float(vals.get(inp["name"])))
+        except (TypeError, ValueError):
+            v = float(E.presets[0][inp["name"]])
+        out[inp["name"]] = min(v, 1.0) if inp["kind"] == "ratio" else v
+    return out
 
 
-def card_title(text):
-    st.markdown(f"#### {text}")
-
-
-def scatter(E, p, k):
+def predict_json(E, x):
+    r = E.predict(x)
     seg = E.segments
-    scale = alt.Scale(domain=[s["short"] for s in seg], range=[s["color"] for s in seg])
-    base = alt.Chart(E.points).mark_circle(size=36, opacity=0.5).encode(
-        x=alt.X("PC1", title=f"PC1 ({fmt(E.ev[0] * 100)}% phương sai)",
-                axis=alt.Axis(grid=False, labelFontSize=19, titleFontSize=19)),
-        y=alt.Y("PC2", title=f"PC2 ({fmt(E.ev[1] * 100)}%)",
-                axis=alt.Axis(grid=False, labelFontSize=19, titleFontSize=19)),
-        color=alt.Color("Phân khúc", scale=scale,
-                        legend=alt.Legend(orient="bottom", title=None, symbolType="circle", columns=3,
-                                          labelLimit=260, labelFontSize=19, symbolSize=180)),
-        tooltip=["Phân khúc"])
-    me = pd.DataFrame({"PC1": [p[0]], "PC2": [p[1]], "Phân khúc": [seg[k]["short"]],
-                       "Nhãn": ["Khách hàng đang nhập"]})
-    dot = alt.Chart(me).mark_point(size=360, filled=True, opacity=1, stroke="white",
-                                   strokeWidth=2.5).encode(
-        x="PC1", y="PC2", color=alt.Color("Phân khúc", scale=scale, legend=None),
-        tooltip=["Nhãn", "Phân khúc"])
-    ring = alt.Chart(me).mark_point(size=800, filled=False, color=seg[k]["color"],
-                                    strokeWidth=1.5).encode(x="PC1", y="PC2")
-    return (base + ring + dot).properties(height=460, background="transparent").configure_view(
-        stroke=None, fill=None)
+    r["agree"] = ("Hai mô hình đồng thuận" if r["k"] == r["gk"] else
+                  "Hai mô hình khác nhau: khách hàng nằm gần ranh giới giữa hai phân khúc")
+    r["gcText"] = fmt(r["gc"] * 100)
+    r["gText"] = [fmt(v * 100) for v in r["g"]]
+    r["status"] = f"Đang xét: {seg[r['k']]['name']} (K-Means) · GMM {r['gcText']}%"
+    return r
 
 
-def chat_panel(E, x, r):
-    with st.sidebar:
-        with st.container(key="chathead"):
-            st.markdown("**✦ Trợ lý Gemini**")
-            st.caption("Hỏi đáp về khách hàng & phân khúc")
-        st.caption(f"Đang xét: {E.segments[r['k']]['name']} (K-Means) · GMM {fmt(r['gc'] * 100)}%")
-        if "chat" not in st.session_state:
-            st.session_state.chat = [{"role": "assistant", "text": (
-                "Xin chào! Mình giải thích được vì sao khách hàng đang nhập thuộc phân khúc này "
-                "và gợi ý cách chăm sóc. Bạn muốn hỏi gì?")}]
-        for m in st.session_state.chat:
-            st.chat_message(m["role"], avatar=":material/auto_awesome:" if m["role"] == "assistant" else None).write(m["text"])
-        question = None
-        with st.container(key="suggest"):
-            for s in ("Vì sao khách này thuộc nhóm này?", "Nên chăm sóc nhóm này thế nào?",
-                      "Khách này có rủi ro không?"):
-                if st.button(s, key="q_" + s, width="stretch"):
-                    question = s
-        question = st.chat_input("Hỏi về khách hàng này…") or question
-        if question:
-            st.chat_message("user").write(question)
-            key = load_key()
-            if not key:
-                answer = "Lỗi: chưa có GEMINI_API_KEY (file .env, hoặc mục Secrets trên Streamlit Cloud)."
-            else:
-                try:
-                    with st.spinner("Đang trả lời…"):
-                        answer = ask_gemini(key, question, context_text(E, x, r),
-                                            st.session_state.chat[1:])
-                except urllib.error.HTTPError as e:
-                    answer = f"Lỗi: Gemini trả lỗi {e.code}: {e.read().decode('utf-8', 'ignore')[:300]}"
-                except Exception as e:  # noqa: BLE001
-                    answer = f"Lỗi: {e}"
-            st.chat_message("assistant", avatar=":material/auto_awesome:").write(answer)
-            st.session_state.chat += [{"role": "user", "text": question},
-                                      {"role": "assistant", "text": answer}]
+app = Flask(__name__)
 
 
-def main():
-    st.set_page_config(page_title="Phân khúc khách hàng thẻ tín dụng", page_icon="💳",
-                       layout="wide")
-    if STYLE.exists():
-        st.html(STYLE)
+@app.get("/")
+def index():
     try:
         E = get_engine()
     except ModelError as e:
-        st.error(str(e))
-        st.stop()
-    seg, m = E.segments, E.metrics
+        return Response(f"<h3>{e}</h3>", status=500, mimetype="text/html")
+    html = PAGE.read_text(encoding="utf-8").replace(
+        "__DATA__", json.dumps(page_data(E), ensure_ascii=False).replace("</", "<\\/"))
+    return Response(html, mimetype="text/html")
 
-    # Khung tiêu đề + 4 chỉ số
-    with st.container(key="hero"):
-        st.title("Phân khúc khách hàng thẻ tín dụng")
-        with st.container(key="badge"):
-            st.markdown("Machine Learning · K-Means & GMM")
-        cols = st.columns(4)
-        kpis = [(fmt(E.n, 0), "khách hàng được phân khúc"), (str(E.K), "phân khúc hành vi"),
-                (f"{m['K-Means']['sil']:.3f}", "Silhouette K-Means"),
-                (f"{fmt(E.agree_ari * 100, 1)}%", "đồng thuận K-Means–GMM (ARI)")]
-        for i, (v, t) in enumerate(kpis):
-            with cols[i].container(key=f"kpi{i}"):
-                st.markdown(f"**{v}**")
-                st.caption(t)
 
-    if E.inputs[0]["name"] not in st.session_state:           # lần đầu: nạp mẫu thứ nhất
-        apply_preset(E, 0)
+@app.get("/style.css")
+def style():
+    return Response(STYLE.read_text(encoding="utf-8"), mimetype="text/css")
 
-    left, right = st.columns([1, 2.3], gap="medium")
-    with left, st.container(key="card_input"):
-        card_title("Thông tin khách hàng")
-        with st.container(horizontal=True, key="presets", vertical_alignment="center"):
-            st.caption("Mẫu:")
-            for k, s in enumerate(seg):
-                st.button(s["short"], key=f"preset_{k}", on_click=apply_preset, args=(E, k))
-        for title, kind in GROUPS:
-            group = [i for i in E.inputs if i["kind"] == kind]
-            if group:
-                with st.container(key=f"gh_{kind}"):
-                    st.markdown(title)
-                for inp in group:
-                    input_widget(inp)
 
-    x = {i["name"]: st.session_state[i["name"]] for i in E.inputs}
-    r = E.predict(x)
-    k, gk = r["k"], r["gk"]
+@app.post("/api/predict")
+def api_predict():
+    E = get_engine()
+    return jsonify(predict_json(E, read_values(E, request.get_json(silent=True) or {})))
 
-    with right:
-        with st.container(key="card_result"):
-            card_title("Kết quả phân khúc")
-            a, b = st.columns(2)
-            with a, st.container(key=f"res_{seg[k]['tcolor']}_km"):
-                st.caption("K-Means")
-                st.markdown(f"### {seg[k]['name']}")
-                st.caption(seg[k]["desc"])
-            with b, st.container(key=f"res_{seg[gk]['tcolor']}_gm"):
-                st.caption(f"GMM ({E.gm.covariance_type}) · độ chắc chắn {fmt(r['gc'] * 100)}%")
-                st.markdown(f"### {seg[gk]['name']}")
-                for j, (s, v) in enumerate(zip(seg, r["g"])):
-                    with st.container(horizontal=True, key=f"pb_{s['tcolor']}_{j}",
-                                      vertical_alignment="center"):
-                        st.caption(s["short"])
-                        st.progress(min(max(v, 0.0), 1.0))
-                        st.caption(f"{fmt(v * 100)}%")
-            with st.container(horizontal=True, key="tags"):
-                with st.container(key="tag_ok", width="content"):
-                    st.markdown("Hai mô hình đồng thuận" if k == gk else
-                                "Hai mô hình khác nhau: khách hàng nằm gần ranh giới giữa hai phân khúc")
-                for i, w in enumerate(r["warn"]):
-                    with st.container(key=f"tag_warn{i}", width="content"):
-                        st.markdown("⚠ " + w)
 
-        with st.container(key="card_chart"):
-            card_title("Vị trí trên mặt phẳng PC1–PC2")
-            st.altair_chart(scatter(E, r["p"], k), width="stretch")
-            st.caption(f"Chấm mờ là mẫu {len(E.points)} khách hàng, màu theo cụm K-Means; "
-                       "vòng tròn lớn là khách hàng đang nhập.")
-
-    with st.container(key="card_segments"):
-        card_title(f"{NUMBER_WORDS.get(E.K, E.K)} phân khúc (K-Means)")
-        cols = st.columns(3)
-        for i, s in enumerate(seg):
-            d = E.medians.loc[i]
-            with cols[i % 3], st.container(key=f"sc_{s['tcolor']}" + ("_on" if i == k else "")):
-                st.markdown(f"**{s['name']}**")
-                st.caption(f"{fmt(E.sizes[i] / E.n * 100)}% khách hàng  \n{s['desc']}  \n"
-                           f"Trung vị: chi tiêu {fmt(d.PURCHASES)} · ứng tiền {fmt(d.CASH_ADVANCE)} · "
-                           f"hạn mức {fmt(d.CREDIT_LIMIT)} · trả đủ {fmt(d.PRC_FULL_PAYMENT * 100, 0)}%")
-
-    with st.container(key="card_metrics"):
-        card_title("Chất lượng mô hình (đo trên tập test)")
-        table = pd.DataFrame(
-            [["K-Means", f"{m['K-Means']['sil']:.3f}", f"{m['K-Means']['db']:.3f}",
-              fmt(m["K-Means"]["ch"]), f"{m['K-Means']['ari']:.3f}"],
-             [f"GMM ({E.gm.covariance_type})", f"{m['GMM']['sil']:.3f}", f"{m['GMM']['db']:.3f}",
-              fmt(m["GMM"]["ch"]), f"{m['GMM']['ari']:.3f}"],
-             ["Đồng thuận K-Means–GMM (ARI)", "", "", "", f"{E.agree_ari:.3f}"]],
-            columns=["Mô hình", "Silhouette", "Davies–Bouldin", "Calinski–Harabasz",
-                     "Độ ổn định (ARI)"]).set_index("Mô hình")
-        st.table(table)
-        st.caption(f"Silhouette khoảng {fmt(round(m['K-Means']['sil'], 2))} cho thấy các cụm nằm trên "
-                   "một phổ hành vi liên tục, không tách biệt hoàn toàn; khách hàng gần ranh giới "
-                   "có thể được hai mô hình xếp khác nhau.")
-
-    chat_panel(E, x, r)
+@app.post("/api/chat")
+def api_chat():
+    E = get_engine()
+    data = request.get_json(silent=True) or {}
+    key = load_key()
+    if not key:
+        return jsonify(error="Chưa có GEMINI_API_KEY (file .env, hoặc Environment Variables trên Vercel)."), 500
+    x = read_values(E, data)
+    try:
+        answer = ask_gemini(key, str(data.get("question", "")), context_text(E, x, E.predict(x)),
+                            data.get("history", []))
+        return jsonify(answer=answer)
+    except urllib.error.HTTPError as e:
+        return jsonify(error=f"Gemini trả lỗi {e.code}: {e.read().decode('utf-8', 'ignore')[:300]}"), 502
+    except Exception as e:  # noqa: BLE001
+        return jsonify(error=f"Lỗi: {e}"), 500
 
 
 if __name__ == "__main__":
-    try:
-        from streamlit.runtime import exists as _in_streamlit
-    except ImportError:
-        _in_streamlit = lambda: False  # noqa: E731
-    if _in_streamlit():
-        main()
-    else:                                  # python app.py  ->  streamlit run app.py
-        from streamlit.web import cli as stcli
-        sys.argv = ["streamlit", "run", str(Path(__file__).resolve())]
-        sys.exit(stcli.main())
+    import webbrowser
+    get_engine()                                    # nạp mô hình trước khi mở trang
+    print(f"Mở trình duyệt tại http://localhost:{PORT}  (Ctrl+C để dừng)")
+    webbrowser.open(f"http://localhost:{PORT}")
+    app.run(host="0.0.0.0", port=PORT, debug=False)
