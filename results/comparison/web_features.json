@@ -26,6 +26,6 @@
     "PAYMENTS",
     "BALANCE_FREQUENCY"
   ],
-  "agreement_train": 0.9336592178770949,
+  "agreement_train": 0.9335195530726257,
   "agreement_test": 0.929608938547486
 }

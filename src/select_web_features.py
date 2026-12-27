@@ -129,7 +129,7 @@ def main():
     pca, feats = prep["pca"], prep["features"]
 
     raw = load_raw()
-    tr, te = train_test_split(raw.index, test_size=config.TEST_SIZE,
+    tr, te = train_test_split(raw.index.to_numpy(), test_size=config.TEST_SIZE,
                               random_state=config.RANDOM_STATE)
     S_tr = transform(raw.loc[tr], prep)[0].to_numpy()
     S_te = transform(raw.loc[te], prep)[0].to_numpy()

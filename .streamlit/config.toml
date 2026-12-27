@@ -1,0 +1,18 @@
+# Giao diện: màu và phông giống bản thiết kế cũ (chi tiết thêm trong style.css)
+[theme]
+base = "light"
+primaryColor = "#2f5bea"
+backgroundColor = "#f5f6f8"
+secondaryBackgroundColor = "#f5f6f8"
+textColor = "#151a22"
+borderColor = "#e1e5eb"
+font = "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif"
+headingFont = "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif"
+headingFontWeights = [800, 700, 700, 700, 700, 700]
+baseFontSize = 19
+baseRadius = "12px"
+buttonRadius = "999px"
+showWidgetBorder = true
+
+[client]
+toolbarMode = "minimal"

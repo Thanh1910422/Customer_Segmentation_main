@@ -31,7 +31,7 @@ def data_quality_report(df):
 
 def main():
     print("=" * 72)
-    print("BUOC 1: TIEN XU LY VA GIAM CHIEU TU DONG")
+    print("BUOC 1: TIEN XU LY VA GIAM CHIEU TU DU LIEU:")
     print("=" * 72)
 
     raw = load_raw()
@@ -43,8 +43,6 @@ def main():
              index=True)
     save_csv(data_quality_report(raw),
              evidence_dir / "02_chat_luong_du_lieu.csv", index=True)
-
-    # Chia train/test truoc khi hoc bat ky tham so nao.
     train_ids, test_ids = train_test_split(
         raw.index,
         test_size=config.TEST_SIZE,
@@ -53,8 +51,6 @@ def main():
     train_raw = raw.loc[train_ids]
     test_raw = raw.loc[test_ids]
     print(f"Train: {len(train_raw)} | Test: {len(test_raw)}")
-
-    # Tat ca cot so duoc phat hien tu dong; khong khai bao danh sach feature.
     preprocessor = fit_preprocessor(
         train_raw, random_state=config.RANDOM_STATE
     )
@@ -90,8 +86,6 @@ def main():
              evidence_dir / "06_pca_loadings.csv", index=True)
     save_csv(preprocessor["correlation"],
              evidence_dir / "07_feature_correlation_matrix.csv", index=True)
-
-    # Bien doi train/test bang cung mot bo tham so hoc tren train.
     for split, part in (
         ("train", train_raw), ("test", test_raw), ("all", raw)
     ):
@@ -155,9 +149,6 @@ def main():
 
     print("\nDa luu minh chung tai:", evidence_dir)
     print("Da luu du lieu PCA tai:", config.PROCESSED_DIR)
-    print("BUOC 1 HOAN TAT.")
-    print("Tiep theo: python src/k_mean/select_k.py")
-
 
 if __name__ == "__main__":
     main()

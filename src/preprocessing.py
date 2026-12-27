@@ -47,7 +47,6 @@ def _parallel_analysis(X, n_iter=PARALLEL_ANALYSIS_ITERATIONS,
     simulated = np.empty((n_iter, n_features), dtype=float)
 
     for i in range(n_iter):
-        # Hoan vi rieng tung cot: giu phan phoi bien, pha tuong quan.
         random_matrix = np.column_stack([
             rng.permutation(X[:, j]) for j in range(n_features)
         ])
@@ -56,15 +55,11 @@ def _parallel_analysis(X, n_iter=PARALLEL_ANALYSIS_ITERATIONS,
 
     threshold = np.percentile(simulated, percentile, axis=0)
     retain = observed > threshold
-
-    # Chi lay cac PC lien tiep tu PC1, tranh giu PC sau neu PC truoc da rot.
     n_components = 0
     for is_retain in retain:
         if not is_retain:
             break
         n_components += 1
-
-    # Bao ve truong hop rat hiem: khong co PC nao vuot nguong.
     if n_components == 0:
         n_components = 1
 
@@ -83,14 +78,10 @@ def _parallel_analysis(X, n_iter=PARALLEL_ANALYSIS_ITERATIONS,
 
 def fit_preprocessor(train_df, random_state=42):
     numeric = _numeric_feature_frame(train_df)
-
-    # Thong ke dau vao va dien khuyet thieu bang median cua TRAIN.
     missing_count = numeric.isna().sum()
     unique_count = numeric.nunique(dropna=True)
     medians = numeric.median()
     imputed = numeric.fillna(medians)
-
-    # Feature selection tu dong: chi loai cot khong co bien thien.
     selector = VarianceThreshold(threshold=0.0)
     selector.fit(imputed)
 

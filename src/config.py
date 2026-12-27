@@ -31,8 +31,5 @@ SILHOUETTE_SAMPLE = 3000
 BOUNDARY_CONFIDENCE = 0.6
 STABILITY_RUNS = 20
 STABILITY_FRACTION = 0.8
-
-# In dữ liệu trung gian sau từng bước (src/debug.py).
-# Tắt: đặt False, hoặc chạy với biến môi trường CS_VERBOSE=0.
 VERBOSE = os.environ.get("CS_VERBOSE", "1") != "0"
-PRINT_ROWS = 5  # số dòng đầu in ra cho mỗi bảng/mảng
+PRINT_ROWS = 10
