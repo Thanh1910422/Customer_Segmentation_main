@@ -45,7 +45,32 @@ def zero_mask(df, feats):
     return (df.reindex(columns=feats).fillna(-1).to_numpy() == 0)
 
 
-def impute(S_query, S_ref, keep_idx, k, exclude_self=False, Z_query=None, Z_ref=None, zero_cols=()):
+# Ràng buộc logic giữa các biến (đúng với gần 100% khách hàng trong dữ liệu):
+# một biến trong nhóm bằng 0 thì mọi biến còn lại của nhóm cũng bằng 0.
+# Vd. số lần ứng tiền = 0  =>  số tiền ứng = 0 và tần suất ứng tiền = 0.
+ZERO_GROUPS = [
+    (["CASH_ADVANCE", "CASH_ADVANCE_FREQUENCY", "CASH_ADVANCE_TRX"],
+     ["CASH_ADVANCE", "CASH_ADVANCE_FREQUENCY", "CASH_ADVANCE_TRX"]),
+    (["PURCHASES", "PURCHASES_FREQUENCY", "PURCHASES_TRX"],
+     ["PURCHASES", "PURCHASES_FREQUENCY", "PURCHASES_TRX", "ONEOFF_PURCHASES",
+      "ONEOFF_PURCHASES_FREQUENCY", "INSTALLMENTS_PURCHASES", "PURCHASES_INSTALLMENTS_FREQUENCY"]),
+    (["ONEOFF_PURCHASES", "ONEOFF_PURCHASES_FREQUENCY"],
+     ["ONEOFF_PURCHASES", "ONEOFF_PURCHASES_FREQUENCY"]),
+    (["INSTALLMENTS_PURCHASES", "PURCHASES_INSTALLMENTS_FREQUENCY"],
+     ["INSTALLMENTS_PURCHASES", "PURCHASES_INSTALLMENTS_FREQUENCY"]),
+]
+
+
+def zero_rules(feats, prep):
+    """Trả về (danh sách luật theo chỉ số cột, giá trị đã chuẩn hóa của số 0 cho từng cột)."""
+    rules = [([feats.index(f) for f in trig if f in feats], [feats.index(f) for f in targ if f in feats])
+             for trig, targ in ZERO_GROUPS]
+    zero_scaled = transform(pd.DataFrame([{f: 0.0 for f in feats}]), prep)[0].to_numpy()[0]
+    return rules, zero_scaled
+
+
+def impute(S_query, S_ref, keep_idx, k, exclude_self=False, Z_query=None, Z_ref=None, zero_cols=(),
+           rules=None, zero_scaled=None):
     """Điền các cột không nhập bằng trung bình K láng giềng gần nhất (không gian đã chuẩn hóa).
 
     Nếu truyền Z_query/Z_ref: láng giềng phải có CÙNG kiểu hành vi bằng 0 / khác 0 với
@@ -80,6 +105,16 @@ def impute(S_query, S_ref, keep_idx, k, exclude_self=False, Z_query=None, Z_ref=
         if exclude_self:
             idx = idx[:, 1:]
         X[np.ix_(rows, hidden)] = S_ref[cand[idx]][:, :, hidden].mean(axis=1)
+    # Áp ràng buộc logic: đã nhập một biến của nhóm bằng 0 thì các biến không nhập cùng nhóm = 0.
+    if rules and Z_query is not None and zero_scaled is not None:
+        for trig, targ in rules:
+            trig_in = [i for i in trig if i in keep_idx]
+            targ_hid = [i for i in targ if i in hidden]
+            if not trig_in or not targ_hid:
+                continue
+            rows_zero = np.where(Z_query[:, trig_in].any(axis=1))[0]
+            if len(rows_zero):
+                X[np.ix_(rows_zero, targ_hid)] = zero_scaled[targ_hid]
     return X
 
 
@@ -103,11 +138,12 @@ def main():
     Z_tr, Z_te = zero_mask(raw.loc[tr], feats), zero_mask(raw.loc[te], feats)
     # Biến có >= 5% khách hàng bằng 0 được coi là "có/không có hành vi".
     zero_cols = [i for i in range(len(feats)) if Z_tr[:, i].mean() >= ZERO_SHARE]
+    rules, zero_scaled = zero_rules(feats, prep)
 
     def agreement(keep, S, ref, exclude_self):
         Z = Z_tr if exclude_self else Z_te
         X = impute(S, S_tr, [feats.index(f) for f in keep], N_NEIGHBORS, exclude_self,
-                   Z, Z_tr, zero_cols)
+                   Z, Z_tr, zero_cols, rules, zero_scaled)
         return float((km.predict(pca.transform(X)) == ref).mean())
 
     keep, rows = [], []

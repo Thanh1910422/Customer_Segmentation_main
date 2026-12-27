@@ -8,3 +8,6 @@ scipy==1.18.1
 
 # Tùy chọn: vẽ thêm biểu đồ UMAP (results/plots/clusters_umap.png)
 # umap-learn
+
+# Trang web trên Vercel (app.py)
+flask==3.1.3

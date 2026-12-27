@@ -34,7 +34,7 @@ from sklearn.model_selection import train_test_split
 
 from src import config
 from src.preprocessing import transform
-from src.select_web_features import OUT_JSON as WEB_JSON, N_NEIGHBORS, impute, zero_mask
+from src.select_web_features import OUT_JSON as WEB_JSON, N_NEIGHBORS, impute, zero_mask, zero_rules
 
 PORT = int(os.environ.get("PORT", 8000))
 MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite")
@@ -89,18 +89,20 @@ NUMBER_WORDS = {2: "Hai", 3: "Ba", 4: "Bốn", 5: "Năm", 6: "Sáu", 7: "Bảy",
 
 
 def name_clusters(raw, labels):
-    """Đặt tên cụm theo trung vị hành vi của từng cụm (dùng được với K bất kỳ)."""
+    """Trả về {cluster id: tên phân khúc}.
+
+    raw: DataFrame biến gốc (đơn vị gốc); labels: nhãn cụm của từng khách hàng.
+    """
     df = raw.copy()
     df["_c"] = np.asarray(labels)
     names = {}
     for c, g in df.groupby("_c"):
         med, mean = g.median(numeric_only=True), g.mean(numeric_only=True)
-        lv = {col: (raw[col] <= med[col]).mean() for col in
-              ["BALANCE", "PURCHASES", "CASH_ADVANCE", "CREDIT_LIMIT", "PURCHASES_FREQUENCY"]}
+        lv = {col: float((raw[col] <= med[col]).mean()) for col in ["BALANCE", "PURCHASES", "CASH_ADVANCE", "CREDIT_LIMIT", "PURCHASES_FREQUENCY"]}
         buy, cash, bal = lv["PURCHASES"], lv["CASH_ADVANCE"], lv["BALANCE"]
-        tot = max(mean["PURCHASES"], 1e-9)
-        inst_share = mean["INSTALLMENTS_PURCHASES"] / tot
-        oneoff_share = mean["ONEOFF_PURCHASES"] / tot
+        total = max(mean["PURCHASES"], 1e-9)
+        inst_share = mean["INSTALLMENTS_PURCHASES"] / total
+        oneoff_share = mean["ONEOFF_PURCHASES"] / total
         if buy < 0.35 and cash > 0.6:
             name = "Chủ yếu ứng tiền mặt"
         elif buy > 0.5 and cash > 0.6:
@@ -164,9 +166,31 @@ S_TRAIN = transform(RAW.loc[TRAIN_IDS], PREP)[0].to_numpy()
 S_ALL = transform(RAW, PREP)[0].to_numpy()
 Z_TRAIN = zero_mask(RAW.loc[TRAIN_IDS], FEATS)
 ZERO_COLS = [FEATS.index(f) for f in WEB.get("zero_features", [])]
+RULES, ZERO_SCALED = zero_rules(FEATS, PREP)
 P_WEB = PREP["pca"].transform(impute(S_ALL, S_TRAIN, WEB_IDX, N_NEIGHBORS, False,
-                                     zero_mask(RAW, FEATS), Z_TRAIN, ZERO_COLS))
+                                     zero_mask(RAW, FEATS), Z_TRAIN, ZERO_COLS, RULES, ZERO_SCALED))
 KM_WEB = KM.predict(P_WEB)
+
+# Kiểm tra dữ liệu nhập bất thường:
+#  - giá trị nằm ngoài khoảng [nhỏ nhất, lớn nhất] của tập train;
+#  - tổ hợp hiếm: log-likelihood GMM thấp hơn phân vị 1% của khách hàng tập train.
+RANGE = RAW.loc[TRAIN_IDS, FEATS].agg(["min", "max"])
+
+# Các tổ hợp nhập tự mâu thuẫn (gần như không có khách hàng thật nào như vậy).
+def contradictions(v):
+    out = []
+    g = lambda f: float(v[f]) if f in v and f in WEB_FEATS else None
+    trx, one, inst = g("PURCHASES_TRX"), g("ONEOFF_PURCHASES_FREQUENCY"), g("PURCHASES_INSTALLMENTS_FREQUENCY")
+    bal, bf = g("BALANCE"), g("BALANCE_FREQUENCY")
+    if trx == 0 and ((one or 0) > 0 or (inst or 0) > 0):
+        out.append("Số giao dịch mua = 0 nhưng tần suất mua một lần/trả góp > 0")
+    if trx is not None and trx > 0 and one == 0 and inst == 0:
+        out.append("Có giao dịch mua nhưng tần suất mua một lần và trả góp đều = 0")
+    if bal is not None and bf is not None and bal > 1000 and bf < 0.2:
+        out.append("Số dư lớn nhưng tần suất cập nhật số dư gần 0")
+    return out
+TRAIN_POS = RAW.index.get_indexer(TRAIN_IDS)
+LL_Q01 = float(np.quantile(GM.score_samples(P_ALL[TRAIN_POS]), 0.01))
 
 # Tên phân khúc theo cụm K-Means; gán cụm GMM vào phân khúc bằng Hungarian.
 CLUSTER_NAMES = name_clusters(RAW, KM_LABELS)
@@ -195,18 +219,19 @@ for f in WEB_FEATS:
         st = max(1, round(mx / 300))
     inputs.append({"name": f, "label": LABELS.get(f, f), "kind": kind, "min": mn, "max": mx, "step": st})
 
-# Mẫu cho mỗi phân khúc: khách hàng thật gần tâm cụm K-Means nhất,
-# chọn trong số khách được cả hai mô hình xếp vào cùng phân khúc.
-FILLED = RAW[FEATS].fillna(PREP["medians"])
 GM_SEG = np.array([GMAP[int(g)] for g in GM_LABELS])
+# Khoảng thường gặp (phân vị 25%–75%) của 7 biến nhập trong từng phân khúc, tính trên
+# khách hàng thật được K-Means, GMM và trang web (7 biến) cùng xếp vào phân khúc đó.
+_AGREE = (KM_LABELS == GM_SEG) & (KM_WEB == KM_LABELS)
+TYPICAL = {k: RAW.loc[_AGREE & (KM_LABELS == k), WEB_FEATS].quantile([0.25, 0.5, 0.75])
+           for k in range(K)}
+
+# Mẫu cho mỗi phân khúc: trung vị 7 biến nhập của khách hàng thật thuộc phân khúc đó
+# (cùng nhóm khách hàng dùng để tính khoảng thường gặp ở bảng "Vì sao thuộc phân khúc này?").
 presets = []
 for k in range(K):
-    idx = np.where((KM_LABELS == k) & (GM_SEG == k) & (KM_WEB == k))[0]
-    if not len(idx):
-        idx = np.where(KM_LABELS == k)[0]
-    best = idx[np.argmin(((P_ALL[idx] - KM.cluster_centers_[k]) ** 2).sum(1))]
-    row = FILLED.iloc[best]
-    presets.append({f: (round(float(row[f]), 2) if inp["kind"] != "count" else int(row[f]))
+    med = TYPICAL[k].loc[0.5]
+    presets.append({f: (round(float(med[f]), 2) if inp["kind"] != "count" else int(round(med[f])))
                     for f, inp in zip(WEB_FEATS, inputs)})
 
 sizes = np.bincount(KM_LABELS, minlength=K).tolist()
@@ -243,15 +268,34 @@ def predict(values):
                          for f in FEATS}])
     S = transform(row, PREP)[0].to_numpy()
     p = PREP["pca"].transform(impute(S, S_TRAIN, WEB_IDX, N_NEIGHBORS, False,
-                                     zero_mask(row, FEATS), Z_TRAIN, ZERO_COLS))
+                                     zero_mask(row, FEATS), Z_TRAIN, ZERO_COLS, RULES, ZERO_SCALED))
     k = int(KM.predict(p)[0])
     prob = GM.predict_proba(p)[0]
     seg_prob = [0.0] * K
     for g, v in enumerate(prob):
         seg_prob[GMAP[g]] += float(v)
     gk = int(np.argmax(seg_prob))
+    warn = [f"Dữ liệu tự mâu thuẫn (không có khách hàng thật như vậy): {c}" for c in contradictions(values)]
+    out = [LABELS.get(f, f) for f in WEB_FEATS if f in values and not
+           (RANGE.loc["min", f] <= float(values[f]) <= RANGE.loc["max", f])]
+    if out:
+        warn.append("Ngoài phạm vi dữ liệu huấn luyện (đã cắt về mức 1%–99%): " + ", ".join(out))
+    if float(GM.score_samples(p)[0]) < LL_Q01:
+        warn.append("Tổ hợp thông tin rất hiếm: ít hơn 1% khách hàng thật có hồ sơ như vậy, "
+                    "kết quả chỉ mang tính tham khảo")
     return {"k": k, "gk": gk, "gc": seg_prob[gk], "g": seg_prob,
-            "p": [float(p[0, 0]), float(p[0, 1])]}
+            "p": [float(p[0, 0]), float(p[0, 1])], "warn": warn, "why": explain(values, k)}
+
+
+def explain(values, k):
+    """So từng giá trị nhập với khoảng thường gặp (25%–75%) của phân khúc K-Means dự đoán."""
+    q, rows = TYPICAL[k], []
+    for f in WEB_FEATS:
+        v = float(values.get(f, np.nan))
+        lo, med, hi = (float(q.loc[a, f]) for a in (0.25, 0.5, 0.75))
+        st = "in" if lo <= v <= hi else ("hi" if v > hi else "lo")
+        rows.append({"label": LABELS.get(f, f), "v": v, "lo": lo, "med": med, "hi": hi, "st": st})
+    return rows
 
 
 # ---------------------------------------------------------------------------
@@ -432,6 +476,7 @@ table{font-size:15.5px}th{font-size:13.5px}
 <div class="pr" id="pr"></div><div id="inp"></div><div class="n" id="inn"></div></div>
 <div style="display:grid;gap:16px;align-content:start">
 <div class="c"><h2>Kết quả phân khúc</h2><div class="res" id="res"></div><div id="ag"></div></div>
+<div class="c t"><h2>Vì sao thuộc phân khúc này?</h2><div id="why"></div></div>
 <div class="c ch"><h2>Vị trí trên mặt phẳng PC1–PC2</h2><div id="sv"></div>
 <div class="n" id="svn"></div></div>
 </div></div>
@@ -465,8 +510,12 @@ function show(r){const{k,gk,gc,g,p}=r;
 $("res").innerHTML=`<div class="b" style="border-left-color:${C[k]};background:linear-gradient(135deg,${C[k]}1f,transparent 70%)"><small>K-Means</small><strong>${N[k]}</strong><p>${D[k]}</p></div>
 <div class="b" style="border-left-color:${C[gk]};background:linear-gradient(135deg,${C[gk]}1f,transparent 70%)"><small>GMM (${COVN}) · độ chắc chắn ${F.format(gc*100)}%</small><strong>${N[gk]}</strong>
 ${g.map((v,j)=>`<div class="pb"><span>${S[j]}</span><i><b style="width:${v*100}%;background:${C[j]}"></b></i><span>${F.format(v*100)}%</span></div>`).join("")}</div>`;
-$("ag").innerHTML=gk===k?`<span class="tag">Hai mô hình đồng thuận</span>`:`<span class="tag">Hai mô hình khác nhau: khách hàng nằm gần ranh giới giữa hai phân khúc</span>`;
-chart(p,k);cards(k);CUR={k,gk,gc,g};cctx()}
+$("ag").innerHTML=(gk===k?`<span class="tag">Hai mô hình đồng thuận</span>`:`<span class="tag">Hai mô hình khác nhau: khách hàng nằm gần ranh giới giữa hai phân khúc</span>`)+(r.warn||[]).map(w=>` <span class="tag" style="border-color:#e8890c;color:#b45309;background:rgba(232,137,12,.10)">⚠ ${w}</span>`).join("");
+why(r.why||[],k);chart(p,k);cards(k);CUR={k,gk,gc,g};cctx()}
+function why(rows,k){const n=rows.filter(x=>x.st==="in").length,ic={in:"✓ trong khoảng",hi:"↑ cao hơn",lo:"↓ thấp hơn"},cl={in:"#1f9d55",hi:"#b45309",lo:"#b45309"};
+$("why").innerHTML=`<p class="n" style="margin-top:0">So giá trị bạn nhập với <b>khoảng thường gặp (25%–75%)</b> của khách hàng thật thuộc nhóm <b style="color:${C[k]}">${N[k]}</b>: <b>${n}/${rows.length}</b> thông tin nằm trong khoảng.</p>
+<table><tr><th>Thông tin</th><th>Giá trị nhập</th><th>Khoảng thường gặp</th><th>Trung vị nhóm</th><th>Nhận xét</th></tr>${rows.map(x=>`<tr><td>${x.label}</td><td>${F.format(x.v)}</td><td>${F.format(x.lo)} – ${F.format(x.hi)}</td><td>${F.format(x.med)}</td><td style="color:${cl[x.st]};font-weight:600">${ic[x.st]}</td></tr>`).join("")}</table>
+<div class="n">${n>=Math.ceil(rows.length*0.7)?"Hồ sơ nhập khớp với hành vi điển hình của nhóm.":"Nhiều thông tin nằm ngoài khoảng điển hình: mô hình chọn nhóm gần nhất trong không gian 5 thành phần chính, khách hàng này có thể là trường hợp biên hoặc hồ sơ không thực tế."}</div>`}
 function chart(p,k){const W=520,H=330,m=28,pts=M.pts,xs=pts.map(a=>a[0]).concat(p[0]),ys=pts.map(a=>a[1]).concat(p[1]);
 const x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);
 const X=v=>m+(v-x0)/(x1-x0)*(W-2*m),Y=v=>H-m-(v-y0)/(y1-y0)*(H-2*m);
@@ -512,6 +561,27 @@ HTML = PAGE.replace("__DATA__", json.dumps(DATA, ensure_ascii=False)).encode("ut
 # ---------------------------------------------------------------------------
 # 5. Máy chủ web
 # ---------------------------------------------------------------------------
+def api(path, payload):
+    """Xử lý /api/predict và /api/chat; trả về (mã HTTP, dict). Dùng chung cho máy chủ
+    chạy trên máy (Handler) và bản triển khai Vercel (Flask, biến app)."""
+    try:
+        if path == "/api/predict":
+            return 200, predict(payload)
+        if path == "/api/chat":
+            key = load_key()
+            if not key:
+                return 500, {"error": "Chưa có GEMINI_API_KEY (file .env hoặc biến môi trường trên Vercel)."}
+            answer = ask_gemini(key, payload.get("question", ""), payload.get("context", ""),
+                                payload.get("history", []))
+            return 200, {"answer": answer}
+        return 404, {"error": "Không có đường dẫn này."}
+    except urllib.error.HTTPError as e:
+        detail = e.read().decode("utf-8", "ignore")[:300]
+        return 502, {"error": f"Gemini trả lỗi {e.code}: {detail}"}
+    except Exception as e:  # noqa: BLE001
+        return 500, {"error": f"Lỗi server: {e}"}
+
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, *args):     # không in mỗi lần trượt thanh
         pass
@@ -540,21 +610,31 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         try:
-            if self.path == "/api/predict":
-                return self._json(200, predict(self._body()))
-            if self.path == "/api/chat":
-                key = load_key()
-                if not key:
-                    return self._json(500, {"error": "Chưa có GEMINI_API_KEY. Tạo file .env (xem app.py)."})
-                p = self._body()
-                answer = ask_gemini(key, p.get("question", ""), p.get("context", ""), p.get("history", []))
-                return self._json(200, {"answer": answer})
-            self.send_error(404)
-        except urllib.error.HTTPError as e:
-            detail = e.read().decode("utf-8", "ignore")[:300]
-            self._json(502, {"error": f"Gemini trả lỗi {e.code}: {detail}"})
+            payload = self._body()
         except Exception as e:  # noqa: BLE001
-            self._json(500, {"error": f"Lỗi server: {e}"})
+            return self._json(400, {"error": f"Dữ liệu gửi lên không hợp lệ: {e}"})
+        self._json(*api(self.path, payload))
+
+
+# Bản triển khai Vercel: Vercel tìm biến `app` (ứng dụng Flask) trong app.py.
+# Chạy trên máy vẫn dùng `python app.py` như cũ (không cần Flask).
+try:
+    from flask import Flask, Response, request
+except ImportError:          # máy chưa cài Flask: bỏ qua, không ảnh hưởng chạy local
+    Flask = None
+
+if Flask is not None:
+    app = Flask(__name__)
+
+    @app.get("/")
+    def _index():
+        return Response(HTML, mimetype="text/html; charset=utf-8")
+
+    @app.post("/api/<name>")
+    def _api(name):
+        code, obj = api("/api/" + name, request.get_json(silent=True) or {})
+        return Response(json.dumps(obj, ensure_ascii=False), status=code,
+                        mimetype="application/json; charset=utf-8")
 
 
 if __name__ == "__main__":
