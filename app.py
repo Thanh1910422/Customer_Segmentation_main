@@ -171,8 +171,7 @@ class Engine:
                                                    zero_mask(raw, feats)))
         km_web = km.predict(p_web)
 
-        # Kiểm tra dữ liệu nhập bất thường.
-        self.range = raw.loc[train_ids, feats].agg(["min", "max"])
+        # Kiểm tra dữ liệu nhập bất thường (tổ hợp hiếm theo GMM).
         train_pos = raw.index.get_indexer(train_ids)
         self.ll_q01 = float(np.quantile(gm.score_samples(p_all[train_pos]), 0.01))
 
@@ -264,10 +263,6 @@ class Engine:
         gk = int(np.argmax(seg_prob))
         warn = [f"Dữ liệu tự mâu thuẫn (không có khách hàng thật như vậy): {c}"
                 for c in self.contradictions(values)]
-        out = [LABELS.get(f, f) for f in self.web_feats if f in values and not
-               (self.range.loc["min", f] <= float(values[f]) <= self.range.loc["max", f])]
-        if out:
-            warn.append("Ngoài phạm vi dữ liệu huấn luyện (đã cắt về mức 1%–99%): " + ", ".join(out))
         if float(self.gm.score_samples(p)[0]) < self.ll_q01:
             warn.append("Tổ hợp thông tin rất hiếm: ít hơn 1% khách hàng thật có hồ sơ như vậy, "
                         "kết quả chỉ mang tính tham khảo")
