@@ -43,8 +43,10 @@ def main():
              index=True)
     save_csv(data_quality_report(raw),
              evidence_dir / "02_chat_luong_du_lieu.csv", index=True)
+    # .to_numpy(): voi pandas 3 + pyarrow, CUST_ID la chuoi kieu Arrow,
+    # train_test_split khong cat truc tiep duoc Index nay.
     train_ids, test_ids = train_test_split(
-        raw.index,
+        raw.index.to_numpy(),
         test_size=config.TEST_SIZE,
         random_state=config.RANDOM_STATE
     )
